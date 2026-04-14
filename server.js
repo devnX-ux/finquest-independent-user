@@ -337,13 +337,31 @@ setInterval(() => {
   });
 }, 30 * 60 * 1000);
 
-/* ── Start ── */
-app.listen(PORT, () => {
-  console.log('\n═══════════════════════════════════════════');
-  console.log('  🚀  FINQUEST AI SERVER');
-  console.log('═══════════════════════════════════════════');
-  console.log(`  🌐  http://localhost:${PORT}`);
-  console.log(`  🔑  Anthropic:   ${process.env.ANTHROPIC_API_KEY  ? '✅' : '❌ MISSING'}`);
-  console.log(`  🎤  ElevenLabs:  ${process.env.ELEVENLABS_API_KEY ? '✅' : '❌ MISSING'}`);
-  console.log('═══════════════════════════════════════════\n');
-});
+/* ── Start (with port-busy retry) ── */
+function startServer(retries = 1) {
+  const server = app.listen(PORT, () => {
+    console.log('\n═══════════════════════════════════════════');
+    console.log('  🚀  FINQUEST AI SERVER');
+    console.log('═══════════════════════════════════════════');
+    console.log(`  🌐  http://localhost:${PORT}`);
+    console.log(`  🔑  Anthropic:   ${process.env.ANTHROPIC_API_KEY  ? '✅' : '❌ MISSING'}`);
+    console.log(`  🎤  ElevenLabs:  ${process.env.ELEVENLABS_API_KEY ? '✅' : '❌ MISSING'}`);
+    console.log('═══════════════════════════════════════════\n');
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' && retries > 0) {
+      console.log(`⚠️  Port ${PORT} busy — killing occupant and retrying...`);
+      const { execSync } = require('child_process');
+      try {
+        execSync(`lsof -ti tcp:${PORT} | xargs kill -9`, { stdio: 'ignore' });
+      } catch (_) {}
+      setTimeout(() => startServer(retries - 1), 500);
+    } else {
+      console.error(`❌ Cannot bind port ${PORT}:`, err.message);
+      process.exit(1);
+    }
+  });
+}
+
+startServer();
