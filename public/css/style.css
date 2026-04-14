@@ -55,7 +55,6 @@ html, body {
   cursor: pointer; transition: background .15s;
 }
 .btn-icon:hover { background: #222; }
-.btn-nav-upload:hover { border-color: var(--accent); color: var(--accent); }
 .btn-login {
   background: transparent; border: none; color: #bbb;
   font-size: 13.5px; padding: 6px 12px; cursor: pointer;
@@ -68,6 +67,21 @@ html, body {
   border-radius: 8px; cursor: pointer; transition: background .15s;
 }
 .btn-tryfree:hover { background: #e8e8e8; }
+.btn-upload-pdf {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--accent); border: none; color: #fff;
+  font-size: 13px; font-weight: 600; padding: 7px 16px;
+  border-radius: 8px; cursor: pointer;
+  box-shadow: 0 0 0 0 rgba(232,105,74,0);
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+  white-space: nowrap;
+}
+.btn-upload-pdf:hover {
+  background: #d45c3e;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px rgba(232,105,74,.45);
+}
+.btn-upload-pdf:active { transform: translateY(0); }
 
 /* ════════════════════════════════
    MAIN LAYOUT
