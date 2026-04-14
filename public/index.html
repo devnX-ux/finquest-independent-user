@@ -210,6 +210,19 @@
         <div class="narr-actions">
           <button class="btn-narr-next" id="btnNarrNext">Next</button>
           <button class="btn-narr-skip" id="btnNarrSkip">Skip to Action</button>
+          <button id="btnStartConv" class="btn-start-conv" disabled>
+            <svg viewBox="0 0 24 24" fill="none" width="13" height="13">
+              <path d="M12 2a9 9 0 1 0 0 18A9 9 0 0 0 12 2z" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M10 8l6 4-6 4V8z" fill="currentColor"/>
+            </svg>
+            Start Session
+          </button>
+          <button id="btnMicToggle" class="btn-mic" style="display:none" title="Toggle microphone">
+            <svg viewBox="0 0 24 24" fill="none" width="15" height="15">
+              <rect x="9" y="2" width="6" height="13" rx="3" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M5 10a7 7 0 0 0 14 0M12 19v3M9 22h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -240,5 +253,7 @@
   <script src="js/analysis.js"></script>
   <script src="js/main.js"></script>
   <script src="js/agents.js"></script>
+  <script src="js/realtime-client.js"></script>
+  <script src="js/conversation-ui.js"></script>
 </body>
 </html>

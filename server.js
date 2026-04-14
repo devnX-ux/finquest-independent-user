@@ -7,10 +7,13 @@ const pdfParse          = require('pdf-parse');
 const Anthropic         = require('@anthropic-ai/sdk');
 const axios             = require('axios');
 const fs                = require('fs');
+const http              = require('http');
 const { execSync }      = require('child_process');
+const { WebSocketServer } = require('ws');
 const livereload        = require('livereload');
 const connectLivereload = require('connect-livereload');
 const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
+const { RealtimeSession } = require('./realtime-proxy');
 
 const app    = express();
 const PORT   = process.env.PORT || 6767;
@@ -493,24 +496,74 @@ setInterval(() => {
   });
 }, 30 * 60 * 1000);
 
-/* ── Start (with port-busy retry) ── */
+/* ════════════════════════════
+   REALTIME WEBSOCKET SERVER
+   ════════════════════════════ */
+function setupRealtimeWS(wss) {
+  const sessions = new Map();
+
+  wss.on('connection', (ws) => {
+    const sid = Date.now().toString();
+    console.log(`🔌 WS connected: ${sid}`);
+    let session = null;
+
+    ws.on('message', async (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString());
+
+        if (msg.type === 'init' && msg.transactionData) {
+          if (!process.env.OPENAI_API_KEY) {
+            ws.send(JSON.stringify({ type: 'error', message: 'OPENAI_API_KEY not set' }));
+            return;
+          }
+          session = new RealtimeSession(ws, msg.transactionData);
+          sessions.set(sid, session);
+          try {
+            await session.connect();
+            ws.send(JSON.stringify({ type: 'session.ready', sessionId: sid }));
+          } catch (err) {
+            ws.send(JSON.stringify({ type: 'error', message: 'OpenAI connect failed: ' + err.message }));
+          }
+        } else if (session) {
+          session.handleClientMessage(raw.toString());
+        }
+      } catch (e) { console.error('WS message error:', e.message); }
+    });
+
+    ws.on('close', () => {
+      console.log(`🔌 WS disconnected: ${sid}`);
+      session?.close();
+      sessions.delete(sid);
+    });
+
+    ws.on('error', (e) => console.error(`WS error ${sid}:`, e.message));
+  });
+}
+
+/* ── Start HTTP + WebSocket server (with port-busy retry) ── */
 function startServer(retries = 1) {
-  const server = app.listen(PORT, () => {
+  const httpServer = http.createServer(app);
+
+  // Attach WebSocket server at /realtime path
+  const wss = new WebSocketServer({ server: httpServer, path: '/realtime' });
+  setupRealtimeWS(wss);
+
+  httpServer.listen(PORT, () => {
     console.log('\n═══════════════════════════════════════════');
     console.log('  🚀  FINQUEST AI SERVER');
     console.log('═══════════════════════════════════════════');
     console.log(`  🌐  http://localhost:${PORT}`);
+    console.log(`  💬  ws://localhost:${PORT}/realtime`);
     console.log(`  🔑  Anthropic:   ${process.env.ANTHROPIC_API_KEY  ? '✅' : '❌ MISSING'}`);
     console.log(`  🎤  ElevenLabs:  ${process.env.ELEVENLABS_API_KEY ? '✅' : '❌ MISSING'}`);
+    console.log(`  🤖  OpenAI:      ${process.env.OPENAI_API_KEY     ? '✅' : '❌ MISSING'}`);
     console.log('═══════════════════════════════════════════\n');
   });
 
-  server.on('error', (err) => {
+  httpServer.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && retries > 0) {
       console.log(`⚠️  Port ${PORT} busy — killing occupant and retrying...`);
-      try {
-        execSync(`lsof -ti tcp:${PORT} | xargs kill -9`, { stdio: 'ignore' });
-      } catch (_) {}
+      try { execSync(`lsof -ti tcp:${PORT} | xargs kill -9`, { stdio: 'ignore' }); } catch (_) {}
       setTimeout(() => startServer(retries - 1), 500);
     } else {
       console.error(`❌ Cannot bind port ${PORT}:`, err.message);

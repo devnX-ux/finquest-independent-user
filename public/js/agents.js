@@ -298,7 +298,7 @@ function initUploadModal() {
       if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
 
       const count = json.data.transactions?.length || 0;
-      setMsg(`Found ${count} transactions. Starting analysis…`);
+      setMsg(`Found ${count} transactions. Ready to start your session!`);
       console.log(`✅ Parsed ${count} transactions`);
 
       setTimeout(() => {
@@ -307,8 +307,8 @@ function initUploadModal() {
         dropzone.style.display = '';
         progress.classList.add('hidden');
 
-        // Kick off orchestration
-        window.orchestrator.start(json.data);
+        // Hand off to realtime conversation UI
+        window.conversationUI?.prepareSession(json.data);
       }, 700);
 
     } catch (err) {

@@ -769,3 +769,48 @@ html, body {
 }
 
 .upload-status { text-align: center; color: #999; font-size: 13px; margin-top: 12px; }
+
+/* ════════════════════════════
+   REALTIME CONVERSATION CONTROLS
+   ════════════════════════════ */
+
+/* Start Session button — disabled until PDF uploaded */
+.btn-start-conv {
+  display: flex; align-items: center; gap: 7px;
+  background: linear-gradient(135deg, #e8694a 0%, #ff8a65 100%);
+  color: #fff; border: none; padding: 8px 16px; border-radius: 8px;
+  font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .03em;
+  white-space: nowrap; flex-shrink: 0;
+  transition: transform .15s, box-shadow .15s, opacity .2s;
+}
+.btn-start-conv:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(232,105,74,.45);
+}
+.btn-start-conv:disabled { opacity: .35; cursor: not-allowed; }
+.btn-start-conv.ready { animation: conv-pulse 2.5s ease-in-out infinite; }
+@keyframes conv-pulse {
+  0%, 100% { box-shadow: 0 2px 12px rgba(232,105,74,.35); }
+  50%       { box-shadow: 0 4px 24px rgba(232,105,74,.7); }
+}
+
+/* Mic toggle — circular, appears once session starts */
+.btn-mic {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  background: #1e1e1e; border: 1.5px solid #333;
+  color: #888; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+.btn-mic:hover { border-color: #e8694a; color: #e8694a; }
+.btn-mic.active {
+  background: rgba(232,105,74,.18); border-color: #e8694a; color: #e8694a;
+  animation: mic-pulse 1.8s ease-in-out infinite;
+}
+.btn-mic.user-speaking {
+  background: rgba(80,200,120,.18); border-color: #50c878; color: #50c878;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(232,105,74,.4); }
+  50%       { box-shadow: 0 0 0 8px rgba(232,105,74,0); }
+}
