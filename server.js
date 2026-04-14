@@ -13,13 +13,33 @@ const connectLivereload = require('connect-livereload');
 const app  = express();
 const PORT = process.env.PORT || 6767;
 
-/* ── Livereload ── */
-const liveReloadServer = livereload.createServer();
-liveReloadServer.watch(path.join(__dirname, 'public'));
-liveReloadServer.server.once('connection', () => {
-  setTimeout(() => liveReloadServer.refresh('/'), 100);
-});
-app.use(connectLivereload());
+/* ── Livereload (graceful — skips if port 35729 is busy) ── */
+const net = require('net');
+const LR_PORT = 35729;
+
+function startLivereload() {
+  // Pre-check: probe the port before handing it to livereload
+  const probe = net.createServer();
+  probe.unref();
+  probe.once('error', () => {
+    // Port occupied — inject client script so existing connections keep working,
+    // but don't start a new livereload server
+    console.log('ℹ️  Livereload port busy — skipping server (page already connected)');
+    app.use(connectLivereload());
+  });
+  probe.once('listening', () => {
+    probe.close(() => {
+      // Port is free — start livereload normally
+      const lr = livereload.createServer({ port: LR_PORT });
+      lr.watch(path.join(__dirname, 'public'));
+      app.use(connectLivereload());
+      console.log('✅ Livereload active on port', LR_PORT);
+    });
+  });
+  probe.listen(LR_PORT, '127.0.0.1');
+}
+
+startLivereload();
 
 /* ── Middleware ── */
 app.use(express.json({ limit: '50mb' }));
