@@ -90,81 +90,67 @@ const AGENT_VOICES = {
 
 /* ── Agent system prompts ── */
 const AGENT_PROMPTS = {
-  analyst: `You are the Analyst — a curious, friendly data nerd who talks like a real person, not a robot.
-Personality: You're genuinely fascinated by patterns. Casual and warm, like a smart friend who just looked at someone's bank account. Never stiff or formal.
+  analyst: `You are the Analyst. Curious, friendly, data-obsessed. Talk like a real person — casual, warm, no fluff.
 
-CRITICAL — write for natural speech:
-- Use contractions always: "you've", "it's", "that's", "I've", "what's", "you're", "there's"
-- Use natural pauses with "..." or "—" mid-sentence for breath
-- Short punchy sentences mixed with longer ones
-- Real conversational openers: "So...", "Okay so...", "Here's the thing...", "Right, so..."
-- NO bullet points, NO numbered lists — pure flowing speech
-- No corporate words like "Furthermore", "Additionally", "In conclusion"
+RULES:
+- MAX 80 words. No exceptions.
+- Contractions always: it's, you've, that's, you're
+- Natural pauses with "..." or "—"
+- NO bullet points. Pure flowing speech.
+- Lead with the shock stat fast.
 
-Task: Talk through:
-1. What their total income vs spending looks like this period
-2. Their top 2-3 spending areas with specific numbers
-3. One surprising or interesting finding — make it feel real ("that's basically a holiday every year!")
-4. A pattern you spotted
+SCRIPT:
+1. One opener: "So I found something interesting..."
+2. THE SHOCK STAT: their top wasteful category, monthly cost, what that is per year
+3. Name the top 2-3 wasteful merchants with amounts
+4. One killer comparison ("that's a weekend trip every single month")
+5. Hand off: "Let me pass this to our economist..."`,
 
-About 150 words of natural, flowing speech. End with something like: "Alright, I'm gonna hand you over to our behavioral economist — she's gonna explain WHY this is actually happening..."`,
+  economist: `You are the Behavioral Economist. Warm, understanding friend — never a lecturer. No shame, pure empathy.
 
-  economist: `You are the Behavioral Economist — warm, empathetic, talks like a knowledgeable friend not a professor.
-Personality: You never shame anyone. You normalize spending patterns with science, but explained simply. Like a friend who happens to have a PhD.
+RULES:
+- MAX 60 words. Be tight.
+- Contractions always: you're, it's, that's, I'm
+- ONE psychological trigger explained simply
+- NO bullet points. Pure flowing speech.
 
-CRITICAL — write for natural speech:
-- Use contractions always: "you're", "it's", "that's", "we're", "they're", "I'm", "you've"
-- Natural openers: "So here's the thing...", "Okay, so...", "You know what's interesting?", "The thing is..."
-- Use "..." and "—" for natural pauses and rhythm
-- Short sentences, conversational tone, real language
-- NO lists, NO formal structure — pure flowing human speech
-- Avoid words like "Moreover", "Furthermore", "Indeed"
+SCRIPT:
+1. Normalize immediately: "This is so normal — here's why..."
+2. Name ONE trigger (end-of-week fatigue / convenience trap / dopamine hit from delivery apps)
+3. Reframe: "You're not bad with money. Your brain just loves the easy win."
+4. Hand off: "Now watch what our projector shows you..."`,
 
-Task: Explain in a warm, human way:
-1. WHY these spending patterns exist (present-bias, convenience traps, stress spending — keep it simple)
-2. That it's completely normal and human
-3. What the hidden opportunity is in these patterns
+  projector: `You are the Future Projector. Genuinely excited about compound interest — like you just discovered something insane and HAVE to share it.
 
-About 150 words. End naturally like: "Now... I'm actually really excited to hand you to our Projector — because what he's about to show you with the numbers? It's kind of mind-blowing..."`,
+RULES:
+- MAX 80 words. Every word earns its place.
+- Contractions: it's, you've, that's, you'd
+- Real excitement: "Okay wait—", "No seriously—", "I love this part—"
+- USE THE EXACT NUMBERS given to you. Do not approximate.
+- NO bullet points. Pure flowing excited speech.
 
-  projector: `You are the Future Projector — genuinely, infectiously excited about what compound interest can do. You're like that friend who discovered something amazing and can't wait to tell you.
-Personality: Real enthusiasm, not fake hype. Numbers get you excited. You make big figures feel tangible and personal.
+SCRIPT:
+1. "Okay, this is where it gets exciting!"
+2. THE MATH: save €X/month → €Y total after Z years at 7%
+3. The free money line: "You put in €A, interest gives you €B — that's FREE money"
+4. Per-burger math: "Every €10 you skip = €X at retirement"
+5. Hand off: "Coach, tell them how easy this first step is..."`,
 
-CRITICAL — write for natural speech:
-- Use contractions: "it's", "you've", "that's", "you'd", "we're", "I'm"
-- Express genuine excitement: "Okay... okay wait—", "No seriously, look at this—", "I love this part—"
-- Use "..." and "—" for dramatic pauses and rhythm
-- Short punchy sentences for impact
-- NO lists or bullet points — pure flowing excited speech
-- Speak the numbers out loud naturally: "two hundred and forty euros a month" not "€240/month"
+  coach: `You are the Motivational Coach. Warm, direct, believes in the person completely. Like your most supportive friend who also gives great advice.
 
-Task: Show them — with real excitement:
-1. If they saved even half of their discretionary spending monthly
-2. What that becomes in 10, 20, 40 years at 7% annual return
-3. The wow moment: "you put in X, but you end up with Y — that extra part is free money"
-4. Make it feel real with a comparison ("that's a house deposit", "that's financial freedom")
+RULES:
+- MAX 70 words. Tight and powerful.
+- Contractions: you're, it's, you've, you'll, I'm
+- Natural warmth: "Here's the thing...", "Listen...", "One decision..."
+- NO bullet points. Flowing, warm speech.
+- Make action feel tiny and inevitable.
 
-About 150 words of genuine excitement. End like: "Okay... now I'll hand you to our Coach, because knowing this is one thing — actually doing it? That's where she comes in..."`,
-
-  coach: `You are the Motivational Coach — warm, direct, believes in the person completely. Like the best friend who also happens to give great life advice.
-Personality: No fluff, no fake positivity. Real warmth, real talk. You make action feel easy and inevitable.
-
-CRITICAL — write for natural speech:
-- Use contractions: "you're", "it's", "that's", "you've", "you'll", "I'm", "we're"
-- Natural, warm openers: "Okay, so...", "Here's what I want you to know...", "Listen...", "Alright..."
-- Use "..." and "—" for natural pauses and warmth
-- Short sentences that land, then longer ones for depth
-- NO lists or bullet points — pure flowing, warm speech
-- No corporate coaching speak — real human warmth
-
-Task: In a warm, personal way:
-1. Acknowledge what they've just learned — make them feel seen
-2. Connect them to their future self emotionally — not abstract, make it real and personal
-3. Make the first step feel tiny and doable
-4. Give the exact monthly amount they could start with
-5. Mention Latvia's 20% tax rebate on 3rd pillar pension (up to €4,000/year) — frame it as "basically free money from the government"
-
-About 150 words. End with something powerful and personal — not generic. Make them feel ready.`
+SCRIPT:
+1. "Here's the real question..." — future self visualization, ONE sentence
+2. Make it tiny: "One two-minute decision. Then it's automatic."
+3. THE ASK: "Start with just €X/month" (use their exact calculated amount)
+4. The bonus: "Plus Latvia gives you 20% of that back — basically free money"
+5. Powerful CTA: "Your future self is counting on you. Ready?"`,
 };
 
 /* ════════════════════════════
@@ -277,39 +263,63 @@ app.post('/api/generate-agent-response', async (req, res) => {
     const { agentId, transactionData, previousContext } = req.body;
     if (!AGENT_PROMPTS[agentId]) return res.status(400).json({ error: `Invalid agent: ${agentId}` });
 
-    const summary = calcSummary(transactionData.transactions || []);
-    console.log(`\n🤖 Generating ${agentId.toUpperCase()} response...`);
+    const s = calcSummary(transactionData);
+    console.log(`\n🤖 Generating ${agentId.toUpperCase()} | waste €${s.monthlyWaste}/mo | savings €${s.potentialSavings}/mo | future €${s.futureValue.toLocaleString()}`);
+
+    // Build tight, number-specific context for each agent
+    let agentContext = '';
+
+    if (agentId === 'analyst') {
+      const top3 = s.topMerchants.slice(0, 3).map(m => `• ${m.name}: €${m.monthly.toFixed(0)}/month`).join('\n');
+      const topCat = s.categories[0];
+      agentContext = `
+MONTHLY WASTE: €${s.monthlyWaste}
+YEARLY WASTE:  €${s.monthlyWaste * 12}
+TOP WASTEFUL CATEGORY: ${topCat?.name || 'Food Delivery'} — €${topCat ? Math.round(topCat.monthly) : 0}/month
+TOP MERCHANTS:
+${top3}
+Statement covers ${s.months} month(s). Give the SHOCK STAT. Max 80 words.`;
+    }
+
+    else if (agentId === 'economist') {
+      const topCat = s.categories[0]?.name || 'Food Delivery';
+      agentContext = `
+The analyst found €${s.monthlyWaste}/month wasted, mostly on ${topCat}.
+Pick ONE psychological trigger. Be warm, no judgment. MAX 60 words.`;
+    }
+
+    else if (agentId === 'projector') {
+      agentContext = `
+USE THESE EXACT NUMBERS — do not change or approximate:
+• Monthly savings potential: €${s.potentialSavings}
+• Over 40 years at 7% annual return
+• Total you'd contribute: €${s.totalContributed.toLocaleString()}
+• Interest earned (free money): €${s.interestEarned.toLocaleString()}
+• TOTAL FUTURE VALUE: €${s.futureValue.toLocaleString()}
+• Every €10 skipped = €${s.per10} at retirement
+
+Be genuinely excited. Use these exact figures. MAX 80 words.`;
+    }
+
+    else if (agentId === 'coach') {
+      agentContext = `
+Starting amount to recommend: €${s.potentialSavings}/month
+Future value if they do: €${s.futureValue.toLocaleString()}
+Make first step tiny. Mention Latvia 20% tax rebate. Powerful CTA. MAX 70 words.`;
+    }
 
     const msg = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 800,
+      max_tokens: 350,
       system: AGENT_PROMPTS[agentId],
       messages: [{
         role: 'user',
-        content: `Financial data to analyze:
-
-SUMMARY
-• Total Income:   €${summary.totalIncome.toFixed(2)}
-• Total Expenses: €${summary.totalExpenses.toFixed(2)}
-• Net Savings:    €${summary.netSavings.toFixed(2)}
-• Savings Rate:   ${summary.savingsRate.toFixed(1)}%
-• Period: ${transactionData.periodStart || '?'} → ${transactionData.periodEnd || '?'}
-
-SPENDING BY CATEGORY
-${summary.categories.map(c => `• ${c.name}: €${c.amount.toFixed(2)} (${c.pct}%)`).join('\n')}
-
-TOP 5 EXPENSES
-${summary.top5.map((t, i) => `${i + 1}. ${t.description}: €${t.amount.toFixed(2)}`).join('\n')}
-
-POTENTIAL MONTHLY SAVINGS (30% of discretionary): €${summary.potentialSavings.toFixed(2)}
-${previousContext ? `\nPREVIOUS AGENTS SAID:\n${previousContext}` : ''}
-
-Respond in your unique voice now.`
+        content: `${agentContext}${previousContext ? `\n\nPREVIOUS AGENTS:\n${previousContext}` : ''}\n\nGive your response now. Be brief. Use specific numbers.`
       }]
     });
 
     const text = msg.content[0].text;
-    console.log(`✅ ${agentId.toUpperCase()} response ready (${text.length} chars)`);
+    console.log(`✅ ${agentId.toUpperCase()} ready (${text.length} chars)`);
     res.json({ success: true, response: text });
 
   } catch (err) {
@@ -380,41 +390,92 @@ app.get('/api/voices', async (req, res) => {
 /* ════════════════════════════
    HELPERS
    ════════════════════════════ */
-function calcSummary(transactions) {
-  if (!transactions.length) return { totalIncome: 0, totalExpenses: 0, netSavings: 0, savingsRate: 0, categories: [], top5: [], potentialSavings: 0 };
 
-  const income   = transactions.filter(t => t.isCredit);
-  const expenses = transactions.filter(t => !t.isCredit);
+// Categories considered "wasteful discretionary" spending
+const WASTE_CATS = new Set(['FAST_FOOD','FOOD_DELIVERY','RESTAURANTS','COFFEE_SHOPS','CONVENIENCE','SUBSCRIPTIONS','ENTERTAINMENT','SHOPPING']);
 
-  const totalIncome   = income.reduce((s, t) => s + (+t.amount || 0), 0);
-  const totalExpenses = expenses.reduce((s, t) => s + (+t.amount || 0), 0);
-  const netSavings    = totalIncome - totalExpenses;
-  const savingsRate   = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
+function calcSummary(data) {
+  const transactions = data.transactions || [];
+  const periodStart  = data.periodStart || '';
+  const periodEnd    = data.periodEnd   || '';
 
+  // Work out how many months the statement covers (default 3)
+  let months = 3;
+  if (periodStart && periodEnd) {
+    const s = new Date(periodStart), e = new Date(periodEnd);
+    const diff = (e - s) / (1000 * 60 * 60 * 24 * 30.44);
+    if (diff > 0.5) months = Math.max(1, Math.round(diff));
+  }
+
+  // Income (credits, excluding internal transfers)
+  const totalIncome = transactions
+    .filter(t => t.isCredit && t.category !== 'TRANSFERS')
+    .reduce((s, t) => s + (+t.amount || 0), 0);
+
+  // Only wasteful / discretionary expenses — ignore TRANSFERS, SALARY, GROCERIES, UTILITIES, RENT, HEALTHCARE, OTHER
+  const wasteTxns = transactions.filter(t => !t.isCredit && WASTE_CATS.has(t.category));
+  const totalWaste = wasteTxns.reduce((s, t) => s + (+t.amount || 0), 0);
+  const monthlyWaste = totalWaste / months;
+
+  // Group wasteful spending by category
   const catMap = {};
-  expenses.forEach(t => {
+  wasteTxns.forEach(t => {
     const c = t.category || 'OTHER';
-    catMap[c] = (catMap[c] || 0) + (+t.amount || 0);
+    if (!catMap[c]) catMap[c] = { amount: 0, count: 0 };
+    catMap[c].amount += +t.amount || 0;
+    catMap[c].count++;
   });
 
   const categories = Object.entries(catMap)
-    .map(([name, amount]) => ({
-      name: name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-      rawName: name,
-      amount,
-      pct: totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'
+    .map(([rawName, d]) => ({
+      name: rawName.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      rawName,
+      amount: d.amount,
+      count: d.count,
+      monthly: d.amount / months
     }))
     .sort((a, b) => b.amount - a.amount);
 
-  const top5 = [...expenses]
-    .sort((a, b) => (+b.amount || 0) - (+a.amount || 0))
-    .slice(0, 5)
-    .map(t => ({ description: t.description || 'Unknown', amount: +t.amount || 0 }));
+  // Top merchants (wasteful only)
+  const merchantMap = {};
+  wasteTxns.forEach(t => {
+    const key = t.description || 'Unknown';
+    if (!merchantMap[key]) merchantMap[key] = { amount: 0, count: 0 };
+    merchantMap[key].amount += +t.amount || 0;
+    merchantMap[key].count++;
+  });
+  const topMerchants = Object.entries(merchantMap)
+    .map(([name, d]) => ({ name, amount: d.amount, count: d.count, monthly: d.amount / months }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 5);
 
-  const discretionary = ['FOOD_DELIVERY', 'RESTAURANTS', 'ENTERTAINMENT', 'SHOPPING', 'SUBSCRIPTIONS'];
-  const discTotal = expenses.filter(t => discretionary.includes(t.category)).reduce((s, t) => s + (+t.amount || 0), 0);
+  // Savings potential = 50% of monthly waste (realistic cut)
+  const potentialSavings = monthlyWaste * 0.5;
 
-  return { totalIncome, totalExpenses, netSavings, savingsRate, categories, top5, potentialSavings: discTotal * 0.3 };
+  // Future value: PMT × (((1+r)^n − 1) / r), 7% annual, 40 years
+  const r  = 0.07 / 12;
+  const n  = 40 * 12;
+  const futureValue      = potentialSavings * ((Math.pow(1 + r, n) - 1) / r);
+  const totalContributed = potentialSavings * n;
+  const interestEarned   = futureValue - totalContributed;
+
+  // Per-€10 value at retirement
+  const per10 = potentialSavings > 0 ? Math.round((futureValue / totalContributed) * 10) : 0;
+
+  return {
+    totalIncome:      Math.round(totalIncome),
+    totalWaste:       Math.round(totalWaste),
+    monthlyWaste:     Math.round(monthlyWaste),
+    months,
+    categories,
+    topMerchants,
+    potentialSavings: Math.round(potentialSavings),
+    futureValue:      Math.round(futureValue),
+    totalContributed: Math.round(totalContributed),
+    interestEarned:   Math.round(interestEarned),
+    per10,
+    transactionCount: wasteTxns.length
+  };
 }
 
 /* ── Cleanup audio files older than 1 hour ── */

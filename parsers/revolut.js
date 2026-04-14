@@ -20,8 +20,11 @@ function categorize(desc, isCredit) {
 
   const d = desc.toLowerCase();
   if (/rimi|maxima|lidl|iki|prisma|spar|top!\s|barbora|biedronka/i.test(d))                     return 'GROCERIES';
-  if (/wolt|bolt food|foodora|glovo|uber eats/i.test(d))                                          return 'FOOD_DELIVERY';
-  if (/hesburger|mcdonalds|mcdonald|kfc|burger|pizza|narvesen|sushi|cafe|restaurant|coffee|lido/i.test(d)) return 'RESTAURANTS';
+  if (/wolt|bolt food|foodora|glovo|uber eats/i.test(d))                                                        return 'FOOD_DELIVERY';
+  if (/hesburger|mcdonalds|mcdonald|kfc|burger king|burger|subway|five guys|taco bell/i.test(d))               return 'FAST_FOOD';
+  if (/starbucks|costa coffee|coffee inn|caffeine/i.test(d))                                                   return 'COFFEE_SHOPS';
+  if (/narvesen|r-kiosk|r kiosk|7-eleven|711/i.test(d))                                                       return 'CONVENIENCE';
+  if (/pizza|sushi|cafe|restaurant|coffee|lido|vapiano|itsu|pret/i.test(d))                                   return 'RESTAURANTS';
   if (/netflix|spotify|apple|google play|amazon prime|subscri|adobe|youtube|hbo/i.test(d))        return 'SUBSCRIPTIONS';
   if (/bolt\b|uber\b|lyft|taxi|parking|fuel|petrol|circle k/i.test(d))                           return 'TRANSPORT';
   if (/temu|zara|h&m|new yorker|reserved|vero moda|primark|shop|store|mall/i.test(d))            return 'SHOPPING';

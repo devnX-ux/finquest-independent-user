@@ -162,59 +162,52 @@ function updateNarrAvatar(agent) {
 /* ════════════════════════════════
    TYPEWRITER NARRATION
    ════════════════════════════════ */
-function typeNarration(htmlString) {
+
+// Stores whatever text was last passed to typeNarration so skipTyping can complete it
+let currentNarrationFull = '';
+
+function typeNarration(text) {
   const el    = document.getElementById('narrText');
   const waves = document.getElementById('narrWaves');
+  if (!el) return;
+
+  // Store for skip completion
+  currentNarrationFull = text;
 
   if (typeTimer) clearInterval(typeTimer);
-  el.innerHTML = '';
+  el.textContent = '';
   waves.classList.remove('paused');
   isTyping = true;
 
-  // Tokenise: each token is either a tag string or a single char
-  const tokens = [];
-  let i = 0;
-  while (i < htmlString.length) {
-    if (htmlString[i] === '<') {
-      const end = htmlString.indexOf('>', i);
-      tokens.push({ tag: htmlString.slice(i, end + 1) });
-      i = end + 1;
-    } else {
-      tokens.push({ char: htmlString[i++] });
-    }
-  }
-
-  let ci = 0, openTags = [], plainSoFar = '';
+  // Strip any HTML tags — AI responses are plain text, safe to display as text
+  const plain = text.replace(/<[^>]*>/g, '');
+  let ci = 0;
 
   typeTimer = setInterval(() => {
-    if (ci >= tokens.length) {
+    if (ci >= plain.length) {
       clearInterval(typeTimer);
       isTyping = false;
       waves.classList.add('paused');
       return;
     }
-    const tok = tokens[ci++];
-    if (tok.tag) {
-      if (tok.tag.startsWith('</')) openTags.pop();
-      else openTags.push(tok.tag);
-    } else {
-      plainSoFar += tok.char;
-    }
-
-    let html = openTags.join('') + plainSoFar;
-    openTags.forEach(t => {
-      const name = t.match(/<(\w+)/)?.[1];
-      if (name) html += `</${name}>`;
-    });
-    el.innerHTML = html;
-  }, 22);
+    // Type 2 chars per tick for longer texts so it doesn't drag on forever
+    const chunkSize = plain.length > 300 ? 2 : 1;
+    el.textContent += plain.slice(ci, ci + chunkSize);
+    ci += chunkSize;
+    // Auto-scroll narration bar so latest text is always visible
+    el.scrollTop = el.scrollHeight;
+  }, 20);
 }
 
 function skipTyping() {
   if (typeTimer) clearInterval(typeTimer);
   isTyping = false;
-  document.getElementById('narrText').innerHTML = AGENTS[activeAgentIdx].narrations[narrationLineIdx];
-  document.getElementById('narrWaves').classList.add('paused');
+  const el = document.getElementById('narrText');
+  if (el) {
+    el.textContent = currentNarrationFull.replace(/<[^>]*>/g, '');
+    el.scrollTop = el.scrollHeight;
+  }
+  document.getElementById('narrWaves')?.classList.add('paused');
 }
 
 function advanceNarration() {
