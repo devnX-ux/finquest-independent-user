@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon --signal SIGKILL server.js"
+    "dev": "nodemon --signal SIGKILL server.js",
+    "restart": "bash restart.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.88.0",
