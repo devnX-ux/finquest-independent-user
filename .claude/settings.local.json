@@ -14,7 +14,11 @@
       "Bash(lsof -nP -iTCP:6767 -sTCP:LISTEN)",
       "Bash(kill %1)",
       "Bash(wait)",
-      "Bash(pkill -f \"node server.js\")"
+      "Bash(pkill -f \"node server.js\")",
+      "Bash(node -e \"const p = require\\('pdf-parse'\\); console.log\\(typeof p\\); console.log\\(Object.keys\\(p\\)\\);\")",
+      "Bash(node -e \"const p = require\\('pdf-parse'\\); console.log\\(typeof p.PDFParse\\); const inst = new p.PDFParse\\(\\); console.log\\(Object.getOwnPropertyNames\\(Object.getPrototypeOf\\(inst\\)\\).slice\\(0,8\\)\\);\")",
+      "Bash(node:*)",
+      "Bash(npm uninstall:*)"
     ]
   }
 }
