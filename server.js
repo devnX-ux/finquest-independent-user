@@ -1,43 +1,45 @@
 require('dotenv').config();
 
-const express          = require('express');
-const path             = require('path');
-const multer           = require('multer');
-const pdfParse         = require('pdf-parse');
-const Anthropic        = require('@anthropic-ai/sdk');
-const axios            = require('axios');
-const fs               = require('fs');
-const livereload       = require('livereload');
+const express           = require('express');
+const path              = require('path');
+const multer            = require('multer');
+const pdfParse          = require('pdf-parse');
+const Anthropic         = require('@anthropic-ai/sdk');
+const axios             = require('axios');
+const fs                = require('fs');
+const { execSync }      = require('child_process');
+const livereload        = require('livereload');
 const connectLivereload = require('connect-livereload');
 const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
 
-const app  = express();
-const PORT = process.env.PORT || 6767;
-
-/* ── Livereload (graceful — skips if port 35729 is busy) ── */
-const net = require('net');
+const app    = express();
+const PORT   = process.env.PORT || 6767;
 const LR_PORT = 35729;
 
+/* ── Livereload — bulletproof startup ── */
 function startLivereload() {
-  // Pre-check: probe the port before handing it to livereload
-  const probe = net.createServer();
-  probe.unref();
-  probe.once('error', () => {
-    // Port occupied — inject client script so existing connections keep working,
-    // but don't start a new livereload server
-    console.log('ℹ️  Livereload port busy — skipping server (page already connected)');
-    app.use(connectLivereload());
+  // Step 1: synchronously kill anything on the LR port + small OS-release delay
+  try { execSync(`lsof -ti tcp:${LR_PORT} | xargs kill -9 2>/dev/null; sleep 0.25`, { stdio: 'ignore' }); } catch (_) {}
+
+  // Step 2: always inject the client snippet regardless of whether the server starts
+  app.use(connectLivereload());
+
+  // Step 3: create server and handle BOTH sync and async errors
+  let lr;
+  try {
+    lr = livereload.createServer({ port: LR_PORT });
+  } catch (e) {
+    console.warn('⚠️  Livereload skipped (sync):', e.message);
+    return;
+  }
+
+  // livereload emits 'error' on itself when the internal HTTP/WS server fails to bind
+  lr.on('error', (err) => {
+    console.warn(`⚠️  Livereload skipped (async ${err.code}) — hot reload unavailable`);
   });
-  probe.once('listening', () => {
-    probe.close(() => {
-      // Port is free — start livereload normally
-      const lr = livereload.createServer({ port: LR_PORT });
-      lr.watch(path.join(__dirname, 'public'));
-      app.use(connectLivereload());
-      console.log('✅ Livereload active on port', LR_PORT);
-    });
-  });
-  probe.listen(LR_PORT, '127.0.0.1');
+
+  lr.watch(path.join(__dirname, 'public'));
+  console.log('✅ Livereload active on port', LR_PORT);
 }
 
 startLivereload();
@@ -506,7 +508,6 @@ function startServer(retries = 1) {
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && retries > 0) {
       console.log(`⚠️  Port ${PORT} busy — killing occupant and retrying...`);
-      const { execSync } = require('child_process');
       try {
         execSync(`lsof -ti tcp:${PORT} | xargs kill -9`, { stdio: 'ignore' });
       } catch (_) {}
