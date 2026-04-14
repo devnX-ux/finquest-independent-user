@@ -19,7 +19,11 @@
       "Bash(node -e \"const p = require\\('pdf-parse'\\); console.log\\(typeof p.PDFParse\\); const inst = new p.PDFParse\\(\\); console.log\\(Object.getOwnPropertyNames\\(Object.getPrototypeOf\\(inst\\)\\).slice\\(0,8\\)\\);\")",
       "Bash(node:*)",
       "Bash(npm uninstall:*)",
-      "Bash(chmod +x:*)"
+      "Bash(chmod +x:*)",
+      "Bash(python3 -m json.tool)",
+      "Bash(npm run:*)",
+      "Bash(echo \"Server starting with PID $!\")",
+      "Bash(python3 -c ':*)"
     ]
   }
 }

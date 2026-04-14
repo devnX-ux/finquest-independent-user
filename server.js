@@ -9,6 +9,7 @@ const axios            = require('axios');
 const fs               = require('fs');
 const livereload       = require('livereload');
 const connectLivereload = require('connect-livereload');
+const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
 
 const app  = express();
 const PORT = process.env.PORT || 6767;
@@ -136,99 +137,25 @@ app.post('/api/upload-statement', upload.single('file'), async (req, res) => {
 
     console.log('\n📄 Parsing PDF:', req.file.originalname);
     const pdfData = await pdfParse(req.file.buffer);
-    console.log('📝 Text extracted, length:', pdfData.text.length, 'chars');
-    console.log('🤖 Sending to Claude for extraction...');
+    const rawText = pdfData.text;
+    console.log('📝 Text extracted, length:', rawText.length, 'chars');
 
-    const text = pdfData.text;
+    let parsed;
 
-    // Split large statements into chunks to not miss any transactions
-    const CHUNK = 40000;
-    const chunks = [];
-    for (let i = 0; i < Math.min(text.length, 120000); i += CHUNK) {
-      chunks.push(text.slice(i, i + CHUNK));
-    }
-    console.log(`📦 Processing ${chunks.length} chunk(s)...`);
-
-    const TOOL_DEF = {
-      name: 'extract_transactions',
-      description: 'Extract all transactions from a bank statement chunk',
-      input_schema: {
-        type: 'object',
-        properties: {
-          bankName:      { type: 'string' },
-          accountHolder: { type: 'string' },
-          periodStart:   { type: 'string' },
-          periodEnd:     { type: 'string' },
-          currency:      { type: 'string' },
-          transactions: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                date:        { type: 'string' },
-                description: { type: 'string' },
-                amount:      { type: 'number' },
-                isCredit:    { type: 'boolean' },
-                category:    { type: 'string', enum: ['SALARY','FOOD_DELIVERY','GROCERIES','RESTAURANTS','SUBSCRIPTIONS','ENTERTAINMENT','TRANSPORT','SHOPPING','UTILITIES','RENT','TRANSFERS','HEALTHCARE','OTHER'] }
-              },
-              required: ['date','description','amount','isCredit','category']
-            }
-          }
-        },
-        required: ['bankName','accountHolder','periodStart','periodEnd','currency','transactions']
-      }
-    };
-
-    let allTransactions = [];
-    let meta = { bankName: 'Unknown', accountHolder: 'Unknown', periodStart: '', periodEnd: '', currency: 'EUR' };
-
-    for (let ci = 0; ci < chunks.length; ci++) {
-      console.log(`  📄 Chunk ${ci + 1}/${chunks.length}...`);
-      try {
-        const extraction = await anthropic.messages.create({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 8096,
-          system: `You are a bank statement parser. Extract EVERY transaction line you can find in this text chunk.
-Look for: dates, merchant names, amounts (debit/credit).
-Rules: positive amounts only, isCredit=true for money IN, isCredit=false for money OUT.
-Even if partial data, extract what you can find.`,
-          tools: [TOOL_DEF],
-          tool_choice: { type: 'tool', name: 'extract_transactions' },
-          messages: [{
-            role: 'user',
-            content: `Bank statement chunk ${ci + 1} of ${chunks.length}. Extract all transactions:\n\n${chunks[ci]}`
-          }]
-        });
-
-        const toolBlock = extraction.content.find(b => b.type === 'tool_use');
-        if (toolBlock?.input) {
-          const d = toolBlock.input;
-          if (ci === 0) {
-            meta = { bankName: d.bankName || meta.bankName, accountHolder: d.accountHolder || meta.accountHolder, periodStart: d.periodStart || meta.periodStart, periodEnd: d.periodEnd || meta.periodEnd, currency: d.currency || meta.currency };
-          }
-          const txns = d.transactions || [];
-          allTransactions = allTransactions.concat(txns);
-          console.log(`  ✅ Chunk ${ci + 1}: ${txns.length} transactions`);
-        }
-      } catch (chunkErr) {
-        console.warn(`  ⚠️ Chunk ${ci + 1} failed:`, chunkErr.message);
-      }
+    // ── Fast-path: dedicated Revolut parser (instant, no API cost) ──
+    if (isRevolutStatement(rawText)) {
+      console.log('🏦 Revolut statement detected — using dedicated parser');
+      parsed = parseRevolut(rawText);
+      console.log(`✅ Parsed ${parsed.transactions.length} transactions`);
+    } else {
+      // ── Fallback: Claude tool_use for unknown bank formats ──
+      console.log('🤖 Unknown format — sending to Claude for extraction...');
+      parsed = await extractWithClaude(rawText);
     }
 
-    // Deduplicate by date+description+amount
-    const seen = new Set();
-    const unique = allTransactions.filter(t => {
-      const key = `${t.date}|${t.description}|${t.amount}`;
-      if (seen.has(key)) return false;
-      seen.add(key); return true;
-    });
-
-    const parsed = { ...meta, transactions: unique };
-    console.log(`✅ Extracted ${unique.length} transactions total`);
-
-    if (unique.length === 0) {
-      console.warn('⚠️ No transactions found — check PDF text sample:');
-      console.warn(text.substring(0, 500));
+    if (parsed.transactions.length === 0) {
+      console.warn('⚠️ 0 transactions found. PDF text sample:');
+      console.warn(rawText.substring(0, 600));
     }
 
     res.json({ success: true, data: parsed });
@@ -238,6 +165,70 @@ Even if partial data, extract what you can find.`,
     res.status(500).json({ error: err.message });
   }
 });
+
+/* ── Claude fallback for non-Revolut bank formats ── */
+async function extractWithClaude(text) {
+  const CHUNK = 40000;
+  const chunks = [];
+  for (let i = 0; i < Math.min(text.length, 120000); i += CHUNK) chunks.push(text.slice(i, i + CHUNK));
+  console.log(`📦 Processing ${chunks.length} chunk(s) via Claude...`);
+
+  const TOOL_DEF = {
+    name: 'extract_transactions',
+    description: 'Extract all transactions from a bank statement',
+    input_schema: {
+      type: 'object',
+      properties: {
+        bankName:      { type: 'string' },
+        accountHolder: { type: 'string' },
+        periodStart:   { type: 'string' },
+        periodEnd:     { type: 'string' },
+        currency:      { type: 'string' },
+        transactions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              date:        { type: 'string' },
+              description: { type: 'string' },
+              amount:      { type: 'number' },
+              isCredit:    { type: 'boolean' },
+              category:    { type: 'string', enum: ['SALARY','FOOD_DELIVERY','GROCERIES','RESTAURANTS','SUBSCRIPTIONS','ENTERTAINMENT','TRANSPORT','SHOPPING','UTILITIES','RENT','TRANSFERS','HEALTHCARE','OTHER'] }
+            },
+            required: ['date','description','amount','isCredit','category']
+          }
+        }
+      },
+      required: ['bankName','accountHolder','periodStart','periodEnd','currency','transactions']
+    }
+  };
+
+  let allTxns = [];
+  let meta = { bankName: 'Unknown', accountHolder: 'Unknown', periodStart: '', periodEnd: '', currency: 'EUR' };
+
+  for (let ci = 0; ci < chunks.length; ci++) {
+    try {
+      const r = await anthropic.messages.create({
+        model: 'claude-sonnet-4-6', max_tokens: 8096,
+        system: 'Extract every bank transaction. isCredit=true for money IN, false for OUT. Positive amounts only.',
+        tools: [TOOL_DEF], tool_choice: { type: 'tool', name: 'extract_transactions' },
+        messages: [{ role: 'user', content: `Chunk ${ci+1}/${chunks.length}:\n\n${chunks[ci]}` }]
+      });
+      const tb = r.content.find(b => b.type === 'tool_use');
+      if (tb?.input) {
+        if (ci === 0) Object.assign(meta, { bankName: tb.input.bankName, accountHolder: tb.input.accountHolder, periodStart: tb.input.periodStart, periodEnd: tb.input.periodEnd, currency: tb.input.currency });
+        allTxns = allTxns.concat(tb.input.transactions || []);
+        console.log(`  ✅ Chunk ${ci+1}: ${(tb.input.transactions||[]).length} transactions`);
+      }
+    } catch (e) { console.warn(`  ⚠️ Chunk ${ci+1} failed:`, e.message); }
+  }
+
+  // Deduplicate
+  const seen = new Set();
+  const unique = allTxns.filter(t => { const k = `${t.date}|${t.description}|${t.amount}`; return seen.has(k) ? false : (seen.add(k), true); });
+  console.log(`✅ Claude extracted ${unique.length} transactions`);
+  return { ...meta, transactions: unique };
+}
 
 /* ════════════════════════════
    API: Generate Agent Response
