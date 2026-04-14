@@ -11,7 +11,10 @@
       "Bash(python3 -m json.tool kill %1)",
       "Bash(xargs kill:*)",
       "Bash(lsof -nP -iTCP:35729 -sTCP:LISTEN)",
-      "Bash(lsof -nP -iTCP:6767 -sTCP:LISTEN)"
+      "Bash(lsof -nP -iTCP:6767 -sTCP:LISTEN)",
+      "Bash(kill %1)",
+      "Bash(wait)",
+      "Bash(pkill -f \"node server.js\")"
     ]
   }
 }
