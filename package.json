@@ -8,9 +8,14 @@
     "dev": "nodemon server.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.88.0",
+    "axios": "^1.15.0",
     "connect-livereload": "^0.6.1",
+    "dotenv": "^17.4.2",
     "express": "^4.18.2",
-    "livereload": "^0.9.3"
+    "livereload": "^0.9.3",
+    "multer": "^2.1.1",
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

@@ -48,6 +48,29 @@
     </div>
   </nav>
 
+  <!-- ── UPLOAD MODAL ── -->
+  <div id="uploadModal" class="upload-modal">
+    <div class="upload-modal-content">
+      <button class="upload-modal-close">&times;</button>
+      <h2>Upload Bank Statement</h2>
+      <p>Drop your PDF bank statement to get AI-powered financial insights</p>
+      <div class="upload-dropzone" id="dropzone">
+        <div class="upload-icon">📄</div>
+        <p>Drag &amp; drop your PDF here</p>
+        <p class="upload-or">or</p>
+        <label class="upload-browse-btn">
+          Browse Files
+          <input type="file" id="fileInput" accept=".pdf" hidden>
+        </label>
+        <p class="upload-hint">Supports: Swedbank, SEB, Luminor, Citadele &amp; most bank PDFs</p>
+      </div>
+      <div class="upload-progress hidden" id="uploadProgress">
+        <div class="upload-progress-bar"></div>
+        <p class="upload-status">Processing…</p>
+      </div>
+    </div>
+  </div>
+
   <!-- ── MAIN ── -->
   <div class="main-wrapper">
 
@@ -216,5 +239,6 @@
 
   <script src="js/analysis.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/agents.js"></script>
 </body>
 </html>

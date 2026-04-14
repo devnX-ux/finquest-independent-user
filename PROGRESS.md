@@ -12,8 +12,11 @@
 | Live reload | `livereload` + `connect-livereload` |
 | Charts | Chart.js 4.4 (CDN) |
 | Icons | Lucide (CDN) |
+| Animations | DotLottie player web component (`@dotlottie/player-component@2.7.12`) |
 | Fonts | System stack (`-apple-system`, Segoe UI, Roboto) |
 | Dev restart | nodemon |
+| Version control | Git + GitHub (`Raghav-joshi21/finquest-independent-user`) |
+| Auto-snapshots | Claude Code `Stop` hook → timestamped commit + push after every agent response |
 
 ---
 
@@ -23,12 +26,17 @@
 independent user/
 ├── server.js                  Express + livereload server (port 6767)
 ├── package.json
+├── PROGRESS.md
+├── .gitignore
+├── .claude/
+│   ├── settings.json          Auto-snapshot hook (fires on every agent Stop)
+│   └── settings.local.json    Bash permission allowlist
 └── public/
     ├── index.html             Main page
     ├── css/
-    │   └── style.css          All styles (~850 lines)
+    │   └── style.css          All styles (~900 lines)
     └── js/
-        ├── main.js            Interactive behaviors (canvas, upload, video)
+        ├── main.js            Agent panel, narration engine, canvas, upload
         └── analysis.js        Financial analysis engine + Chart.js rendering
 ```
 
@@ -37,28 +45,29 @@ independent user/
 ## UI Layout
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│  NAVBAR                                                         │
-│  [Independent User]  Product ▾  Connectors ▾  Pricing  🌙  Log in  [Try free] │
-└─────────────────────────────────────────────────────────────────┘
-┌────────────────────────────────────┐  ┌───────────────────────┐
-│                                    │  │  VIDEO CALL CARD      │
-│                                    │  │  ● LIVE  Video Call   │
-│   CANVAS  (interactive dots grid)  │  │  ┌─────────────────┐  │
-│                                    │  │  │  16:9 viewport  │  │
-│   — dots react to mouse cursor     │  │  │  camera feed    │  │
-│   — dots drift toward cursor       │  │  └─────────────────┘  │
-│   — glow effect on hover           │  │    [🎤]   [📹]        │
-│                                    │  ├───────────────────────┤
-│   When PDF uploaded:               │  │  AI ANALYSIS PANEL    │
-│   → Analysis overlay appears here  │  │  ┌─────────────────┐  │
-│                                    │  │  │ Drop files here │  │
-│  [Finquest ai V4.8]   ✳ Thinking.. │  │  └─────────────────┘  │
-└────────────────────────────────────┘  │  AI Model selector    │
-                                        │  Prompt textarea      │
-                                        │  [Run Analysis →]     │
-                                        │  Quick Prompts        │
-                                        └───────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│  NAVBAR                                                              │
+│  [Independent User]  Product ▾  Connectors ▾  Pricing  🌙  Log in  [Try free]  ↑ │
+└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────┐  ┌─────────────────────────┐
+│                                      │  │  AI Live Sentiment      │
+│                                      │  │  ┌──────────────────┐   │
+│   CANVAS  (interactive dots grid)    │  │  │ ANALYST  ● Speak │   │  ← active: spinning
+│                                      │  │  │  [Lottie anim]   │   │    comet border
+│   — dots react to mouse cursor       │  │  └──────────────────┘   │
+│   — dots drift toward cursor         │  │  ┌──────────────────┐   │
+│   — glow effect on hover             │  │  │ ECONOMIST ● Wait │   │
+│                                      │  │  │  [Lottie paused] │   │
+│   When PDF uploaded:                 │  │  └──────────────────┘   │
+│   → Loading animation + steps        │  │  ┌──────────────────┐   │
+│   → Full analysis overlay            │  │  │ PROJECTOR ● Wait │   │
+│                                      │  │  │  [Lottie paused] │   │
+│  [Finquest ai V4.8]  ✳ Thinking..   │  │  └──────────────────┘   │
+├──────────────────────────────────────┤  │  ┌──────────────────┐   │
+│  [Lottie] Analyst  ~~~  narration... │  │  │ COACH    ● Wait  │   │
+│                      [Next] [Skip]   │  │  │  [Lottie paused] │   │
+└──────────────────────────────────────┘  │  └──────────────────┘   │
+                                          └─────────────────────────┘
 ```
 
 ---
@@ -69,8 +78,9 @@ independent user/
 - **Independent User** pill button (accent orange `#e8694a`)
 - Product / Connectors dropdowns with chevron icons
 - Pricing link
-- Dark mode toggle (moon icon via Lucide)
+- Dark mode toggle (moon icon)
 - Log in (ghost) + Try free (white filled) buttons
+- Upload icon button (`#navUpload`) — triggers file picker, starts analysis flow
 
 ---
 
@@ -80,62 +90,76 @@ independent user/
 - On **mousemove**: dots within 110px radius brighten and drift toward cursor
 - Smooth easing via `requestAnimationFrame`
 - `ResizeObserver` keeps grid responsive on window resize
-- Dots continue running in background during analysis overlay
+- Continues running in background while analysis overlay is open
 
 ---
 
-### 3. Video Call Card (top of right sidebar)
-- **16:9 aspect ratio** viewport
-- Pulsing orange **LIVE** dot indicator
-- **Camera button** — requests `getUserMedia`, streams to `<video>` element
-  - Toggles `video` ↔ `video-off` Lucide icon
-  - Red tint when camera off
-- **Mic button** — toggles audio track enabled/disabled
-  - Toggles `mic` ↔ `mic-off` Lucide icon
-  - Red tint when muted
-- PiP self-view thumbnail (bottom-right of viewport) when camera active
-- Placeholder silhouette shown when camera off
-- Icons from **Lucide** library — clean 1.8px stroke weight
+### 3. AI Agent Panel (right sidebar — 297px wide)
+
+Four stacked agent cards: **ANALYST → ECONOMIST → PROJECTOR → COACH**
+
+#### Agent Card Design
+- Full-height **Lottie animation** fills each card portrait area (`<dotlottie-player>`)
+- **Per-agent gradient background**: radial glow of agent color fading to `#0d0d0d`
+- Bottom overlay shows: role icon (Lucide) + agent name + status dot ("Speaking" / "Waiting")
+- Audio wave bars animate on the active card (`ac-waves`)
+- Inactive cards dimmed to `brightness(0.45)`
+
+#### Speaking Highlight — Spinning Comet Border
+- Active card gets a `::before` pseudo-element border using `conic-gradient`
+- Uses `@property --border-angle` (animatable CSS custom property)
+- Arc: bright agent color → 55% → 20% → transparent over ~100°, rest invisible
+- Rotates 360° continuously at 2.4s/revolution — looks like a comet tracing the card edge
+- Hollow center via `mask-composite: exclude` so card content is fully visible
+- Inactive cards: no border
+
+#### Lottie Animation Control
+- Only the **active/speaking** agent's animation plays (`.play()`)
+- All others are **stopped** (`.stop()`) when not their turn
+- Switches on `activateAgent(idx)` — play/stop called per player element
+
+#### Agent Definitions
+
+| Agent | Color | Icon | Role |
+|-------|-------|------|------|
+| ANALYST | `#e8694a` | `scan-search` | Data Analysis |
+| ECONOMIST | `#9b59b6` | `trending-up` | Behavioral Patterns |
+| PROJECTOR | `#4a9eff` | `zap` | Future Projections |
+| COACH | `#50c878` | `target` | Action Planning |
 
 ---
 
-### 4. AI Analysis Panel (right sidebar, below video)
-**Width: 286px** (220 × 1.3 = 30% wider than original)
+### 4. Narration Bar (bottom of canvas column)
 
-Sections (top to bottom):
-- **Panel header** — "AI Analysis" title + V4.8 badge
-- **Upload zone** — drag & drop or click; accepts `.pdf .csv .xlsx .xls .txt`
-  - Shows uploaded file list with icon (color-coded by type), name, size, remove button
-  - **Triggers financial analysis on first file upload**
-- **AI Model selector** — GPT-4o / GPT-4 Turbo / Claude 3.5 Sonnet / Gemini 1.5 Pro / LLaMA 3.1 70B
-- **Prompt textarea** — with live character counter
-- **Run Analysis button** (orange) — ready to wire to backend
-- **Quick Prompts** — 4 preset buttons that fill textarea:
-  - Summarize insights
-  - Extract financials
-  - Find risks
-  - Executive summary
+Persistent bar below the canvas showing what the active agent is saying.
+
+- **Avatar**: active agent's Lottie animation displayed in a circular frame, border color matches agent color
+- **Wave bars**: 5 animated bars pulse while typing (pause when typing completes)
+- **Agent name**: updates on switch
+- **Typewriter text**: HTML-aware character-by-character typing at 22ms/char
+  - Supports `<strong>` tags — bold rendered mid-sentence
+  - Tokenizer handles open/close tags correctly during typing
+- **Next button**: skip current typing → advance to next narration line → advance to next agent
+- **Skip to Action button**: jump directly to Coach + trigger analysis
+
+#### Narration Sequencing
+Each agent has 3 narration lines. Flow:
+`Analyst line 1 → 2 → 3 → Economist line 1 → 2 → 3 → Projector → Coach`
 
 ---
 
-### 5. Financial Analysis Overlay (appears on canvas when PDF uploaded)
+### 5. Financial Analysis Overlay
 
-Triggered automatically when a file is added to the upload zone.
+Triggered when a file is uploaded (navbar upload button or drag-drop).
 
 #### Loading State
 - 3 concentric pulsing rings animation
 - Animated `...` dots in title
-- 5 steps tick in with green ✓ checkmarks:
-  1. Extracting transactions
-  2. Categorizing spending patterns
-  3. Detecting leakage & waste
-  4. Calculating pension projections
-  5. Generating eye-openers
+- 5 steps tick in with green ✓ checkmarks
 - Orange gradient progress bar
 
 #### Section A — The 5 Eye-Openers
-Cards slide in from left with staggered delay (0.11s each).
-Each card has: emoji · colored left border · bold title · body text
+Cards slide in from left, staggered 0.11s. Each: emoji + colored border + title + body.
 
 | # | Insight | Color |
 |---|---------|-------|
@@ -145,53 +169,46 @@ Each card has: emoji · colored left border · bold title · body text
 | 4 | Crypto = speculation not savings | `#f7931a` |
 | 5 | €0/month for retirement | `#9b59b6` |
 
-#### Section B — Stats Row (4 cards, CountUp animation)
-- Total income: **€2,986**
-- Total spent: **€2,934** ← highlighted orange
-- Saved: **€32**
-- Per day average: **€29**
+#### Section B — Stats Row
+4 cards with CountUp animation: Total income €2,986 · Total spent €2,934 · Saved €32 · €29/day avg
 
 #### Section C — Dual Charts (Chart.js)
-- **Category spending** — vertical bar chart, 9 categories, each in distinct color, 950ms grow animation
-- **Monthly cash flow** — grouped bar chart, green income vs orange expense per month
+- **Category spending** — vertical bar, 9 categories, 950ms grow animation
+- **Monthly cash flow** — grouped bar, green income vs orange expense
 
 #### Section D — Hidden Money / Leakage
-6 cards in 3-column grid showing redirectable spend:
+6 cards in 3-col grid. Total redirectable: **€114/month**
 
 | Item | Amount |
 |------|--------|
-| Temu impulse buys | €74 |
+| Temu impulse | €74 |
 | Bolt deliveries | €11 |
 | Apple subscriptions | €17 |
 | Narvasen kiosk | €8 |
 | Fast food | €14 |
-| Crypto (redirect risk) | €30 |
-| **Total redirectable** | **€114/month** |
+| Crypto redirect | €30 |
 
 #### Section E — Live Pension Calculator
-- Line chart: **green** = start now (age 19), **orange** = start at 35
-- Gradient fill under each curve
-- **Drag slider** €25 → €300/month → chart + result cards + insight text all update live
-- Compound interest formula: `FV = PMT × ((1+r)ⁿ − 1) / r × (1+r)`
-- Rate: 6% annual / 12 monthly
-- Result cards show final value + total invested for each scenario
-- Highlight box: shows multiplier and cost-of-waiting in €
+- Line chart: green = start age 19, orange = start age 35, gradient fills
+- Drag slider €25–€300/month → chart + cards + highlight all update live
+- Formula: `FV = PMT × ((1+r)ⁿ − 1) / r × (1+r)` at 6% annual / 12 monthly
+- At €50/month: age 19 → **€143,160** vs age 35 → **€47,290** (3× more)
 
-*Example at €50/month:*
-- Start age 19 → **€143,160** at 65 (invested €27,600)
-- Start age 35 → **€47,290** at 65 (invested €18,000)
-- **3.0× more money** by starting 16 years earlier
-
-#### Section F — Summary Text
-Formatted paragraphs with bold highlights. Covers:
-- Shocking savings stat
-- The hidden money finding
-- Retirement math breakdown
+#### Section F — Summary + Actions
+- Formatted paragraphs with bold highlights
 - Latvia 3rd pillar tax rebate (20% on up to €4,000/year)
+- Action buttons: "Show me Latvia pension options ↗" / "Build my budget plan ↗"
 
-#### Action Buttons
-- "Show me Latvia pension options ↗"
-- "Build my budget plan ↗"
+---
+
+### 6. Version Control & Auto-Snapshots
+
+- **GitHub repo**: `Raghav-joshi21/finquest-independent-user`
+- **Claude Code hook** (`.claude/settings.json`): fires on every `Stop` event
+  - Checks for any unstaged/staged changes
+  - If changes exist: `git add -A` → `git commit -m "snapshot: YYYY-MM-DD HH:MM:SS"` → `git push`
+  - Works for all agents (Claude, antigravity, any other) — hook is project-level
+- To revert: `git log --oneline` → `git checkout <hash> -- .`
 
 ---
 
@@ -199,26 +216,28 @@ Formatted paragraphs with bold highlights. Covers:
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--accent` | `#e8694a` | Brand orange, buttons, highlights |
+| `--accent` | `#e8694a` | Brand orange, buttons, Analyst |
 | `--bg-page` | `#2c2c2c` | Page background |
 | `--bg-nav` | `#111111` | Navbar |
 | `--bg-chat` | `#080808` | Canvas/chat area |
 | `--bg-panel` | `#1e1e1e` | Right panel |
 | `--bg-input` | `#161616` | Input fields |
 | `--border` | `#2e2e2e` | Borders |
-| Green | `#50c878` | Pension growth, positive |
-| Orange | `#f7931a` | Crypto indicator |
+| Economist | `#9b59b6` | Purple |
+| Projector | `#4a9eff` | Blue |
+| Coach | `#50c878` | Green |
+| Crypto | `#f7931a` | Orange accent |
 
 ---
 
 ## What's NOT Yet Wired (Frontend Only)
 - [ ] Actual PDF parsing (needs backend — pdfjs or server-side)
-- [ ] Real AI model API calls (Run Analysis button logs to console)
-- [ ] Video call signaling (WebRTC peer connection)
-- [ ] Latvia pension fund data (static placeholder)
+- [ ] Real AI model API calls
+- [ ] Latvia pension fund live data
 - [ ] Budget plan builder
 - [ ] User auth (Log in / Try free)
 - [ ] Data persistence
+- [ ] Dropdown menus for Product / Connectors nav items
 
 ---
 
@@ -234,4 +253,4 @@ npm start        # plain node
 # open http://localhost:6767
 ```
 
-Livereload is active — any change to `public/` auto-refreshes the browser.
+Livereload active — any change to `public/` auto-refreshes the browser.

@@ -107,7 +107,7 @@ function buildAgentCards() {
 /* ════════════════════════════════
    ACTIVATE AGENT
    ════════════════════════════════ */
-function activateAgent(idx, manualClick = false) {
+function activateAgent(idx, manualClick = false, skipNarration = false) {
   activeAgentIdx   = idx;
   narrationLineIdx = 0;
 
@@ -146,7 +146,7 @@ function activateAgent(idx, manualClick = false) {
   nameEl.textContent = agent.name.charAt(0) + agent.name.slice(1).toLowerCase();
 
   updateNarrAvatar(agent);
-  typeNarration(agent.narrations[0]);
+  if (!skipNarration) typeNarration(agent.narrations[0]);
 
   if (manualClick) highlightAgentSection(agent.id);
 }
@@ -248,25 +248,11 @@ function highlightAgentSection(agentId) {
 
 
 /* ════════════════════════════════
-   FILE UPLOAD (navbar icon)
+   GLOBAL EXPORTS (used by agents.js)
    ════════════════════════════════ */
-(function () {
-  const btn   = document.getElementById('navUpload');
-  const input = document.getElementById('navFileInput');
-  if (!btn || !input) return;
-
-  btn.addEventListener('click', () => input.click());
-
-  input.addEventListener('change', () => {
-    const f = input.files[0];
-    if (!f) return;
-    btn.style.borderColor = '#50c878';
-    btn.style.color       = '#50c878';
-    setTimeout(() => { btn.style.borderColor = ''; btn.style.color = ''; }, 1200);
-    activateAgent(0);
-    setTimeout(() => { if (typeof runAnalysis === 'function') runAnalysis(f.name); }, 3200);
-  });
-})();
+window.activateAgent  = activateAgent;
+window.typeNarration  = typeNarration;
+window.skipTyping     = skipTyping;
 
 
 /* ════════════════════════════════

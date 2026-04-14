@@ -4,7 +4,14 @@
       "Bash(npm install:*)",
       "Bash(node server.js)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:6767)",
-      "Bash(gh auth:*)"
+      "Bash(gh auth:*)",
+      "Bash(gh repo:*)",
+      "Bash(node -e \"require\\('dotenv'\\).config\\(\\); const Anthropic = require\\('@anthropic-ai/sdk'\\); const multer = require\\('multer'\\); const pdf = require\\('pdf-parse'\\); const axios = require\\('axios'\\); console.log\\('✅ All packages load OK'\\); console.log\\('Anthropic key:', process.env.ANTHROPIC_API_KEY ? 'present' : 'MISSING'\\); console.log\\('ElevenLabs key:', process.env.ELEVENLABS_API_KEY ? 'present' : 'MISSING'\\);\")",
+      "Bash(curl -s http://localhost:6767/api/health)",
+      "Bash(python3 -m json.tool kill %1)",
+      "Bash(xargs kill:*)",
+      "Bash(lsof -nP -iTCP:35729 -sTCP:LISTEN)",
+      "Bash(lsof -nP -iTCP:6767 -sTCP:LISTEN)"
     ]
   }
 }
