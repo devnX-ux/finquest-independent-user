@@ -27,17 +27,22 @@ class SessionOrchestrator {
     this.currentIdx      = 0;
     this.agentResponses  = {};
     this.agentAudioUrls  = {};
+    // Promises so _speakCurrent can await a specific agent's readiness
+    this._audioReady     = {};
 
-    this._setStatus('Preparing your personalized analysis...');
+    this._setStatus('Analyst is thinking…');
     this._disableNavButtons(true);
 
+    // Pipeline: generate agent 0 text+audio, start speaking immediately,
+    // then prepare agents 1-3 in the background while audio plays.
     try {
-      await this._generateAllResponses();
-      await this._generateAllAudio();
-
+      await this._prepareAgent(0); // wait for first agent fully ready
       this.state = 'speaking';
       this._disableNavButtons(false);
       this._speakCurrent();
+
+      // Kick off remaining agents in background — no await
+      this._prepareRemaining();
     } catch (err) {
       console.error('Session error:', err);
       this._setStatus('Error: ' + err.message);
@@ -46,91 +51,99 @@ class SessionOrchestrator {
     }
   }
 
-  /* ── Step 1: generate all agent texts via Claude ── */
-  async _generateAllResponses() {
-    let context = '';
-    for (let i = 0; i < AGENT_ORDER.length; i++) {
-      const id    = AGENT_ORDER[i];
-      const label = id.toUpperCase();
-      this._setStatus(`${label} is analyzing… (${i + 1}/${AGENT_ORDER.length})`);
+  /* ── Prepare one agent: fetch text then fetch audio ── */
+  async _prepareAgent(i, previousContext = '') {
+    const id    = AGENT_ORDER[i];
+    const label = id.toUpperCase();
 
+    // ── Text ──
+    if (!this.agentResponses[id]) {
+      this._setStatus(`${label} is analyzing…`);
       try {
-        const res = await fetch('/api/generate-agent-response', {
+        const res  = await fetch('/api/generate-agent-response', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agentId: id, transactionData: this.transactionData, previousContext: context })
+          body: JSON.stringify({ agentId: id, transactionData: this.transactionData, previousContext })
         });
         const json = await res.json();
-        if (!json.success) throw new Error(json.error || 'generation failed');
+        if (!json.success) throw new Error(json.error);
         this.agentResponses[id] = json.response;
-        context += `\n\n${label}: ${json.response}`;
         console.log(`✅ ${label} text ready`);
       } catch (e) {
         console.warn(`⚠️ ${label} text fallback:`, e.message);
-        this.agentResponses[id] = `I'm having a brief technical moment — let me pass you to my colleague.`;
+        this.agentResponses[id] = `Let me pass things along to my colleague now.`;
       }
     }
-  }
 
-  /* ── Step 2: generate TTS audio for all agents ── */
-  async _generateAllAudio() {
-    for (let i = 0; i < AGENT_ORDER.length; i++) {
-      const id    = AGENT_ORDER[i];
-      const label = id.toUpperCase();
-      const text  = this.agentResponses[id];
-      if (!text) continue;
-
-      this._setStatus(`Recording ${label}'s voice… (${i + 1}/${AGENT_ORDER.length})`);
-
+    // ── Audio ──
+    const text = this.agentResponses[id];
+    // Store a promise so _speakCurrent can await it
+    this._audioReady[id] = (async () => {
+      this._setStatus(`${label} is speaking…`);
       try {
-        const res = await fetch('/api/tts', {
+        const res  = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, agentId: id })
         });
         const json = await res.json();
-        if (!json.success) throw new Error(json.error || 'TTS failed');
+        if (!json.success) throw new Error(json.error);
         this.agentAudioUrls[id] = json.audioUrl;
-        console.log(`✅ ${label} audio ready: ${json.audioUrl}`);
+        console.log(`✅ ${label} audio ready`);
       } catch (e) {
         console.warn(`⚠️ ${label} audio unavailable:`, e.message);
         this.agentAudioUrls[id] = null;
       }
+    })();
+
+    await this._audioReady[id];
+  }
+
+  /* ── Prepare agents 1-3 sequentially in the background ── */
+  async _prepareRemaining() {
+    let context = `ANALYST: ${this.agentResponses['analyst'] || ''}`;
+    for (let i = 1; i < AGENT_ORDER.length; i++) {
+      await this._prepareAgent(i, context);
+      const id = AGENT_ORDER[i];
+      context += `\n\n${id.toUpperCase()}: ${this.agentResponses[id] || ''}`;
     }
   }
 
-  /* ── Step 3: activate agent, play audio, run typewriter ── */
-  _speakCurrent() {
+  /* ── Activate agent, await audio if still preparing, then play ── */
+  async _speakCurrent() {
     if (this.currentIdx >= AGENT_ORDER.length) {
       this._complete();
       return;
     }
 
     const id       = AGENT_ORDER[this.currentIdx];
-    const agentDef = AGENTS.find(a => a.id === id); // from main.js
+    const agentDef = AGENTS.find(a => a.id === id);
+
+    // If this agent's audio isn't ready yet (background prep still running),
+    // show a brief "preparing" status and wait for it
+    if (this._audioReady[id] && !this.agentAudioUrls.hasOwnProperty(id)) {
+      this._setStatus(`Preparing ${id.toUpperCase()}…`);
+      await this._audioReady[id];
+    }
+
     const text     = this.agentResponses[id] || '';
     const audioUrl = this.agentAudioUrls[id];
 
-    // ── Activate card visuals + lottie (main.js handles it) ──
-    // Pass true to skip auto-narration; we handle text ourselves
+    // Activate card + lottie visuals
     if (typeof activateAgent === 'function') {
-      activateAgent(this.currentIdx, false, /* skipNarration= */ true);
+      activateAgent(this.currentIdx, false, true);
     }
 
-    // ── Override narration bar with AI text ──
+    // Start typewriter in narration bar
     this._setNarrName(agentDef);
     window.typeNarration(text);
-
     this._setStatus(`${id.toUpperCase()} is speaking…`);
 
-    // ── Play audio ──
+    // Play audio
     if (audioUrl) {
       this.audio.src = audioUrl;
-      this.audio.play().catch(() => {
-        this._promptAutoplay(audioUrl);
-      });
+      this.audio.play().catch(() => this._promptAutoplay(audioUrl));
     } else {
-      // Fallback: wait proportional to text length
       const ms = Math.max(8000, text.length * 42);
       setTimeout(() => this._onAudioEnded(), ms);
     }
