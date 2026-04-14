@@ -263,7 +263,7 @@ html, body {
    AGENT PANEL (right)
    ════════════════════════════════ */
 .agent-panel {
-  width: 297px;
+  width: 310px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -325,20 +325,30 @@ html, body {
 /* ── Individual Agent Card ── */
 .agent-card {
   flex: 1;
+  min-height: 160px;          /* taller cards = bigger animations */
   position: relative;
   cursor: pointer;
   overflow: hidden;
   border-bottom: 1px solid #111;
-  filter: brightness(0.45);
-  transition: filter .4s ease;
+  transition: opacity .35s ease;
 }
 .agent-card:last-child { border-bottom: none; }
-.agent-card.active {
-  filter: brightness(1);
-}
-.agent-card:not(.active):hover { filter: brightness(0.68); }
 
-/* Spinning comet border — arcs around the card edge, full → transparent */
+/* Idle cards: slight dim via a dark overlay, not filter (so animation stays crisp) */
+.agent-card:not(.active)::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,.45);
+  pointer-events: none;
+  z-index: 5;
+  transition: background .35s ease;
+}
+.agent-card:not(.active):hover::after { background: rgba(0,0,0,.25); }
+
+/* Speaking: no dark overlay */
+.agent-card.active::after { display: none; }
+
+/* Spinning comet border — only on speaking card */
 .agent-card.active::before {
   content: '';
   position: absolute;
@@ -402,11 +412,12 @@ html, body {
   object-position: center 15%;
 }
 
-/* Bottom overlay */
+/* Bottom overlay — always on top of the dark overlay (z-index > 5) */
 .ac-overlay {
   position: absolute; bottom: 0; left: 0; right: 0;
-  padding: 20px 10px 9px;
-  background: linear-gradient(transparent, rgba(0,0,0,0.88));
+  padding: 28px 11px 10px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.92));
+  z-index: 8;
 }
 .ac-name-row {
   display: flex; align-items: center; gap: 5px; margin-bottom: 4px;
@@ -416,8 +427,9 @@ html, body {
   flex-shrink: 0;
 }
 .ac-agent-name {
-  font-size: 11px; font-weight: 900;
-  color: #e8e8e8; letter-spacing: .1em;
+  font-size: 12px; font-weight: 900;
+  color: #fff; letter-spacing: .1em;
+  text-shadow: 0 1px 4px rgba(0,0,0,.6);
 }
 .ac-status {
   display: flex; align-items: center; gap: 4px;

@@ -81,7 +81,7 @@ function buildAgentCards() {
 
     card.innerHTML = `
       <div class="ac-portrait">
-        <dotlottie-player src="${agent.lottie}" ${i === 0 ? 'autoplay' : ''} loop id="lottie-${agent.id}" style="width:100%;height:100%;display:block;"></dotlottie-player>
+        <dotlottie-player src="${agent.lottie}" autoplay loop id="lottie-${agent.id}" style="width:100%;height:100%;display:block;"></dotlottie-player>
       </div>
       <div class="ac-overlay">
         <div class="ac-name-row">
@@ -127,14 +127,13 @@ function activateAgent(idx, manualClick = false, skipNarration = false) {
         waves.innerHTML = '<span></span><span></span><span></span>';
         nameRow.appendChild(waves);
       }
-      if (player) player.play();
+      // All animations keep playing; active card just gains the ring via CSS
     } else {
       card.classList.remove('active');
       status.className = 'ac-status waiting';
       status.innerHTML = '<div class="ac-status-dot"></div><span>Waiting</span>';
       const waves = nameRow.querySelector('.ac-waves');
       if (waves) waves.remove();
-      if (player) player.stop();
     }
   });
 
