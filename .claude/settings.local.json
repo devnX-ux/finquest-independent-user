@@ -23,7 +23,8 @@
       "Bash(python3 -m json.tool)",
       "Bash(npm run:*)",
       "Bash(echo \"Server starting with PID $!\")",
-      "Bash(python3 -c ':*)"
+      "Bash(python3 -c ':*)",
+      "Bash(curl -s https://api.elevenlabs.io/v1/voices -H 'xi-api-key: __CMDSUB_OUTPUT__')"
     ]
   }
 }

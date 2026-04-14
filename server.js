@@ -79,7 +79,7 @@ const AGENT_VOICES = {
     settings: { stability: 0.32, similarity_boost: 0.78, style: 0.58, use_speaker_boost: true }
   },
   projector: {
-    voiceId: '29vD33N1DP5uREXmLdfKK',  // Drew – energetic, enthusiastic American male. Genuinely excited
+    voiceId: 'TX3LPaxmHKxFdv7VOQHJ',  // Liam – energetic, social/upbeat. Genuinely excited feel
     settings: { stability: 0.22, similarity_boost: 0.82, style: 0.72, use_speaker_boost: true }
   },
   coach: {
