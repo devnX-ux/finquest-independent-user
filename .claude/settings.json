@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"/Users/raghav/Finquest/independent user\" && git diff --quiet && git diff --cached --quiet || (git add -A && git commit -m \"snapshot: $(date '+%Y-%m-%d %H:%M:%S')\" && git push)"
+          }
+        ]
+      }
+    ]
+  }
+}
