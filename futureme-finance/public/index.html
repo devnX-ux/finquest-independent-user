@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FutureMe Finance</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/visualizations.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">💰</span>
+        <span class="logo-text">FutureMe Finance</span>
+      </div>
+      <div class="header-status" id="connectionStatus">
+        <span class="status-dot"></span>
+        <span class="status-text">Ready</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Upload Section (shown initially) -->
+      <section id="uploadSection" class="section upload-section">
+        <div class="upload-card">
+          <div class="upload-icon">📄</div>
+          <h2>Upload Your Bank Statement</h2>
+          <p>We'll analyze your spending patterns and show you opportunities</p>
+          
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" id="fileInput" accept=".pdf" hidden>
+            <div class="upload-content">
+              <span class="upload-emoji">⬆️</span>
+              <span class="upload-text">Drop PDF here or click to browse</span>
+            </div>
+          </div>
+          
+          <div class="upload-progress" id="uploadProgress" style="display:none">
+            <div class="progress-bar"><div class="progress-fill"></div></div>
+            <span class="progress-text">Analyzing...</span>
+          </div>
+
+          <button class="demo-btn" id="demoBtn">Or use demo data</button>
+        </div>
+      </section>
+
+      <!-- Conversation Section (shown after upload) -->
+      <section id="conversationSection" class="section conversation-section" style="display:none">
+        <!-- Visualization Canvas -->
+        <div class="canvas-area">
+          <div id="visualizationCanvas"></div>
+          <canvas id="dotsCanvas"></canvas>
+        </div>
+
+        <!-- Agent Sidebar -->
+        <aside class="agent-sidebar">
+          <div class="agent-card" data-agent="analyst">
+            <div class="agent-avatar">📊</div>
+            <div class="agent-info">
+              <div class="agent-name">Analyst</div>
+              <div class="agent-desc">Your spending patterns</div>
+            </div>
+            <div class="agent-status"></div>
+          </div>
+
+          <div class="agent-card" data-agent="economist">
+            <div class="agent-avatar">🧠</div>
+            <div class="agent-info">
+              <div class="agent-name">Economist</div>
+              <div class="agent-desc">Why this happens</div>
+            </div>
+            <div class="agent-status"></div>
+          </div>
+
+          <div class="agent-card" data-agent="projector">
+            <div class="agent-avatar">🚀</div>
+            <div class="agent-info">
+              <div class="agent-name">Projector</div>
+              <div class="agent-desc">Your future potential</div>
+            </div>
+            <div class="agent-status"></div>
+          </div>
+
+          <div class="agent-card" data-agent="coach">
+            <div class="agent-avatar">💪</div>
+            <div class="agent-info">
+              <div class="agent-name">Coach</div>
+              <div class="agent-desc">Take action</div>
+            </div>
+            <div class="agent-status"></div>
+          </div>
+        </aside>
+
+        <!-- Transcript Bar -->
+        <div class="transcript-bar">
+          <div class="transcript-content" id="transcriptContent">
+            <span class="transcript-placeholder">Press Start to begin...</span>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+          <button class="control-btn start-btn" id="startBtn">
+            <span class="btn-icon">▶️</span>
+            <span class="btn-text">Start Conversation</span>
+          </button>
+          
+          <div class="mic-controls" id="micControls" style="display:none">
+            <button class="control-btn mic-btn" id="micBtn">
+              <span class="btn-icon">🎤</span>
+            </button>
+            <button class="control-btn skip-btn" id="skipBtn">
+              <span class="btn-text">Skip to Next →</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/visualizations.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
