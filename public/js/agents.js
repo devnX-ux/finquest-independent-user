@@ -277,7 +277,11 @@ function initUploadModal() {
       fd.append('file', file);
 
       const res = await fetch('/api/upload-statement', { method: 'POST', body: fd });
-      const json = await res.json();
+      let json;
+      try { json = await res.json(); }
+      catch (parseErr) {
+        throw new Error(`Server returned non-JSON response (HTTP ${res.status}). Check server console.`);
+      }
       if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
 
       const count = json.data.transactions?.length || 0;

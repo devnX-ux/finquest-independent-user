@@ -139,34 +139,54 @@ app.post('/api/upload-statement', upload.single('file'), async (req, res) => {
     console.log('📝 Text extracted, length:', pdfData.text.length, 'chars');
     console.log('🤖 Sending to Claude for extraction...');
 
+    // Use tool_use so Claude is forced to return structured, valid JSON
     const extraction = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 4000,
-      system: `You are a bank statement parser. Extract ALL transactions from the text.
-Output ONLY valid JSON — no markdown, no explanation:
-{
-  "bankName": "string",
-  "accountHolder": "string",
-  "periodStart": "YYYY-MM-DD",
-  "periodEnd": "YYYY-MM-DD",
-  "currency": "EUR",
-  "transactions": [
-    { "date": "YYYY-MM-DD", "description": "string", "amount": 0.00, "isCredit": false, "category": "CATEGORY" }
-  ]
-}
-Categories: SALARY, FOOD_DELIVERY, GROCERIES, RESTAURANTS, SUBSCRIPTIONS, ENTERTAINMENT, TRANSPORT, SHOPPING, UTILITIES, RENT, TRANSFERS, HEALTHCARE, OTHER
-Rules: positive amounts always, isCredit=true for money IN, extract every transaction.`,
-      messages: [{ role: 'user', content: `Parse this bank statement:\n\n${pdfData.text.substring(0, 25000)}` }]
+      max_tokens: 8096,
+      system: `You are a bank statement parser. Extract every transaction you can find.
+Rules: positive amounts always, isCredit=true for money IN (salary/transfers in), isCredit=false for money OUT.
+Categories: SALARY, FOOD_DELIVERY, GROCERIES, RESTAURANTS, SUBSCRIPTIONS, ENTERTAINMENT, TRANSPORT, SHOPPING, UTILITIES, RENT, TRANSFERS, HEALTHCARE, OTHER`,
+      tools: [{
+        name: 'extract_transactions',
+        description: 'Extract all transactions from a bank statement',
+        input_schema: {
+          type: 'object',
+          properties: {
+            bankName:      { type: 'string' },
+            accountHolder: { type: 'string' },
+            periodStart:   { type: 'string', description: 'YYYY-MM-DD' },
+            periodEnd:     { type: 'string', description: 'YYYY-MM-DD' },
+            currency:      { type: 'string' },
+            transactions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  date:        { type: 'string', description: 'YYYY-MM-DD' },
+                  description: { type: 'string' },
+                  amount:      { type: 'number' },
+                  isCredit:    { type: 'boolean' },
+                  category:    { type: 'string' }
+                },
+                required: ['date', 'description', 'amount', 'isCredit', 'category']
+              }
+            }
+          },
+          required: ['bankName', 'accountHolder', 'periodStart', 'periodEnd', 'currency', 'transactions']
+        }
+      }],
+      tool_choice: { type: 'tool', name: 'extract_transactions' },
+      messages: [{ role: 'user', content: `Extract all transactions from this bank statement:\n\n${pdfData.text.substring(0, 30000)}` }]
     });
 
-    const raw = extraction.content[0].text;
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return res.status(400).json({ error: 'Could not parse transactions — format may not be supported.' });
+    // tool_use always returns valid structured data — no JSON.parse risk
+    const toolBlock = extraction.content.find(b => b.type === 'tool_use');
+    if (!toolBlock) {
+      console.error('❌ No tool_use block in response:', JSON.stringify(extraction.content).substring(0, 300));
+      return res.status(400).json({ error: 'Could not extract transactions from this PDF.' });
+    }
 
-    let parsed;
-    try { parsed = JSON.parse(jsonMatch[0]); }
-    catch (e) { return res.status(400).json({ error: 'JSON parse error. Try a different PDF.' }); }
-
+    const parsed = toolBlock.input;
     console.log(`✅ Extracted ${parsed.transactions?.length || 0} transactions`);
     res.json({ success: true, data: parsed });
 
