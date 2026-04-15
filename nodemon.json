@@ -1,12 +1,14 @@
 {
   "ignore": [
+    "public/audio/",
     "public/audio/*",
+    "public/audio/**/*",
     "node_modules",
     ".git",
     "scratch/*",
     "*.log"
   ],
-  "delay": "1000",
+  "delay": "1500",
   "ext": "js,json,html,css",
   "legacyWatch": true
 }

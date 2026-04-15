@@ -23,6 +23,35 @@ const brandStyles = {
   Amazon: { color: "#FF9900", emoji: "📦" }
 };
 
+/* ── Queue System ── */
+const StoryQueue = [];
+let isStoryPlaying = false;
+
+window.queueAgentFlow = function(agentId, data) {
+  StoryQueue.push({ agentId, data });
+  if (!isStoryPlaying) {
+    processStoryQueue();
+  }
+};
+
+async function processStoryQueue() {
+  if (StoryQueue.length === 0) {
+    isStoryPlaying = false;
+    return;
+  }
+  isStoryPlaying = true;
+  const { agentId, data } = StoryQueue.shift();
+  
+  // Sync the UI avatar exactly when the agent is permitted to speak
+  if (typeof AGENTS !== 'undefined' && typeof activateAgent === 'function') {
+    const idx = AGENTS.findIndex(a => a.id === agentId);
+    if (idx !== -1) activateAgent(idx, false, true);
+  }
+
+  await runAgentFlow(agentId, data);
+  processStoryQueue();
+}
+
 /**
  * Main entrance for an agent's visual story.
  */
@@ -32,37 +61,46 @@ async function runAgentFlow(agentId, data) {
   FinquestState.storyData = data;
   
   const layer = document.getElementById('storyLayer');
-  layer.innerHTML = '<div id="storyVisuals" class="story-visual-container"></div>';
+  if (layer) {
+    layer.style.display = 'flex';
+    layer.style.opacity = '1';
+    layer.innerHTML = '<div id="storyVisuals" class="story-visual-container"></div>';
+  }
 
   // Break the insight into meaningful segments/sentences
-  const segments = data.insight.match(/[^\.!\?]+[\.!\?]+/g) || [data.insight];
+  // Improved regex to handle cases where trailing punctuation is missing
+  const segments = data.insight.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(s => s.trim().length > 0);
+  const flowSegments = segments.length > 0 ? segments : [data.insight];
   
-  for (let i = 0; i < segments.length; i++) {
-    const text = segments[i].trim();
+  for (let i = 0; i < flowSegments.length; i++) {
+    const text = flowSegments[i].trim();
     const isFirst = (i === 0);
-    const isLast = (i === segments.length - 1);
+    const isLast = (i === flowSegments.length - 1);
     
     // 1. Determine Action
     let action = null;
     let payload = null;
 
-    if (agentId === 'spending-analyst' && isFirst) {
-      action = 'SHOW_PIE';
-    } else if (agentId === 'reality-check-analyst') {
-      // Look for brand names in the text
-      const foundBrand = Object.keys(brandStyles).find(b => text.toLowerCase().includes(b.toLowerCase()));
-      if (foundBrand) {
-        action = 'SHOW_BRAND_CARD';
-        payload = { brand: foundBrand };
+    try {
+      if (agentId === 'spending-analyst' && isFirst) {
+        action = 'SHOW_PIE';
+      } else if (agentId === 'reality-check-analyst') {
+        const foundBrand = Object.keys(brandStyles).find(b => text.toLowerCase().includes(b.toLowerCase()));
+        if (foundBrand) {
+          action = 'SHOW_BRAND_CARD';
+          payload = { brand: foundBrand };
+        }
+      } else if (agentId === 'economist' && isFirst) {
+        action = 'SHOW_PROJECTION';
+      } else if (agentId === 'strategist' && isLast) {
+        action = 'SHOW_ACTION_CARDS';
       }
-    } else if (agentId === 'economist' && isFirst) {
-      action = 'SHOW_PROJECTION';
-    } else if (agentId === 'strategist' && isLast) {
-      action = 'SHOW_ACTION_CARDS';
-    }
 
-    // 2. Execute Step
-    await executeStoryStep(text, action, payload, agentId);
+      // 2. Execute Step
+      await executeStoryStep(text, action, payload, agentId);
+    } catch (err) {
+      console.error('❌ Story step failed:', err);
+    }
     
     // 3. Pause for readability/sync (1.5s - 2.5s based on text length)
     const delay = Math.max(2000, text.length * 50);
@@ -181,5 +219,5 @@ function showActionCards(container) {
 }
 
 // Attach to window
-window.runAgentFlow = runAgentFlow;
+window.runAgentFlow = runAgentFlow; // Kept for fallback/testing
 window.FinquestState = FinquestState;

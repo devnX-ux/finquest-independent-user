@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "predev": "npx kill-port 8080 35729 || true",
+    "predev": "npx kill-port 7777 7778 35729 || true",
     "dev": "nodemon server.js",
     "restart": "bash restart.sh"
   },

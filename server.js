@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ override: true });
 
 const express           = require('express');
 const path              = require('path');
@@ -8,6 +8,7 @@ const Anthropic         = require('@anthropic-ai/sdk');
 const axios             = require('axios');
 const fs                = require('fs');
 const http              = require('http');
+const net               = require('net');
 const { execSync }      = require('child_process');
 const { WebSocketServer } = require('ws');
 const livereload        = require('livereload');
@@ -16,33 +17,22 @@ const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
 const { RealtimeSession } = require('./realtime-proxy');
 
 const app    = express();
-const PORT   = Number(process.env.PORT) || 8080;
+const PORT   = Number(process.env.PORT) || 7777;
 const LR_PORT = 35729;
 
-/* ── Livereload — bulletproof startup ── */
+/* ── Livereload — inject client always, start server best-effort ── */
 function startLivereload() {
-  // Step 1: synchronously kill anything on the LR port + small OS-release delay
-  try { execSync(`lsof -ti tcp:${LR_PORT} | xargs kill -9 2>/dev/null; sleep 0.25`, { stdio: 'ignore' }); } catch (_) {}
-
-  // Step 2: always inject the client snippet regardless of whether the server starts
   app.use(connectLivereload());
-
-  // Step 3: create server and handle BOTH sync and async errors
-  let lr;
   try {
-    lr = livereload.createServer({ port: LR_PORT });
+    const lr = livereload.createServer({ port: LR_PORT });
+    lr.on('error', (err) => {
+      console.warn(`⚠️  Livereload unavailable (${err.code}) — hot reload disabled`);
+    });
+    lr.watch(path.join(__dirname, 'public'));
+    console.log('✅ Livereload active on port', LR_PORT);
   } catch (e) {
-    console.warn('⚠️  Livereload skipped (sync):', e.message);
-    return;
+    console.warn('⚠️  Livereload skipped:', e.message);
   }
-
-  // livereload emits 'error' on itself when the internal HTTP/WS server fails to bind
-  lr.on('error', (err) => {
-    console.warn(`⚠️  Livereload skipped (async ${err.code}) — hot reload unavailable`);
-  });
-
-  lr.watch(path.join(__dirname, 'public'));
-  console.log('✅ Livereload active on port', LR_PORT);
 }
 
 startLivereload();
@@ -599,27 +589,33 @@ function setupRealtimeWS(wss) {
   });
 }
 
-/* ── Start HTTP + WebSocket server (with port-busy retry) ── */
-let currentHttpServer = null;
-let currentWSS = null;
+/* ── Utility: Clean audio directory on start ── */
+function cleanAudioDir() {
+  try {
+    const files = fs.readdirSync(audioDir);
+    for (const file of files) {
+      if (file.endsWith('.mp3')) fs.unlinkSync(path.join(audioDir, file));
+    }
+    console.log('🧹 Cleaned up old audio files.');
+  } catch (_) {}
+}
 
-function startServer(initialPort, retries = 3) {
-  let port = initialPort;
+/* ── Find first free TCP port starting from 'start' ── */
+function findFreePort(start) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(findFreePort(start + 1)));
+    probe.once('listening', () => probe.close(() => resolve(start)));
+    probe.listen(start);
+  });
+}
 
-  // Clean up any existing instances
-  if (currentHttpServer) { try { currentHttpServer.close(); } catch (_) {} }
-  if (currentWSS) { try { currentWSS.close(); } catch (_) {} }
-
+/* ── Start HTTP + WebSocket server ── */
+function startServer(port) {
   const httpServer = http.createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: '/realtime' });
-  
-  currentHttpServer = httpServer;
-  currentWSS = wss;
 
-  wss.on('error', (err) => {
-    if (err.code !== 'EADDRINUSE') console.error('❌ WSS Error:', err.message);
-  });
-
+  wss.on('error', (err) => console.error('❌ WSS Error:', err.message));
   setupRealtimeWS(wss);
 
   httpServer.listen(port, () => {
@@ -635,19 +631,8 @@ function startServer(initialPort, retries = 3) {
   });
 
   httpServer.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      if (retries > 0) {
-        console.log(`⚠️  Port ${port} busy — killing occupant (${retries} retries left)...`);
-        try { execSync(`npx kill-port ${port}`, { stdio: 'ignore' }); } catch (_) {}
-        setTimeout(() => startServer(port, retries - 1), 1000);
-      } else {
-        console.log(`🚧 Port ${port} is strictly occupied. Migrating to ${port + 1}...`);
-        startServer(port + 1, 3); // Reset retries for the new port
-      }
-    } else {
-      console.error(`❌ Binding error on ${port}:`, err.message);
-      process.exit(1);
-    }
+    console.error(`❌ Server error on port ${port}:`, err.message);
+    process.exit(1);
   });
 
   const shutdown = () => {
@@ -663,4 +648,5 @@ function startServer(initialPort, retries = 3) {
   }
 }
 
-startServer(PORT);
+cleanAudioDir();
+findFreePort(PORT).then(startServer);

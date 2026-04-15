@@ -95,6 +95,12 @@ function processRawData(raw) {
 
 
 /* ── Entry point ── */
+window.prepAnalysisData = function(rawResponse) {
+  DATA = processRawData(rawResponse);
+  console.log('📊 Analysis data prepped for story.');
+  return DATA;
+};
+
 window.runAnalysis = function (rawResponse) {
   DATA = processRawData(rawResponse);
   const overlay = document.getElementById('analysisOverlay');
@@ -547,6 +553,11 @@ window.renderStoryPie = function(container) {
   wrap.innerHTML = '<canvas id="storyPieCanvas"></canvas>';
   container.appendChild(wrap);
 
+  if (!DATA) {
+    console.warn('⚠️ DATA not prepped yet for Pie Chart');
+    return;
+  }
+
   const cats = DATA.categories.slice(0, 5); // Just top 5 for story
   const ctx = document.getElementById('storyPieCanvas').getContext('2d');
   
@@ -561,14 +572,14 @@ window.renderStoryPie = function(container) {
         hoverOffset: 15
       }]
     },
-    options: {
-      cutout: '65%',
+      options: {
+      cutout: '60%',
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
         legend: {
           position: 'right',
-          labels: { color: '#888', font: { size: 10, weight: '600' }, padding: 15, boxWidth: 10 }
+          labels: { color: '#bbb', font: { size: 14, weight: '600' }, padding: 20, boxWidth: 12 }
         }
       },
       animation: {
@@ -586,6 +597,11 @@ window.renderStoryProjection = function(container) {
   wrap.style.maxWidth = '550px';
   wrap.innerHTML = '<canvas id="storyProjectionCanvas"></canvas>';
   container.appendChild(wrap);
+
+  if (!DATA) {
+    console.warn('⚠️ DATA not prepped yet for Projection Chart');
+    return;
+  }
 
   const monthly = DATA.redirectablePerMonth || 100;
   const labels = [];
@@ -631,7 +647,7 @@ window.renderStoryProjection = function(container) {
         x: { display: false },
         y: {
           grid: { display: false },
-          ticks: { color: '#444', font: { size: 9 } }
+          ticks: { color: '#888', font: { size: 12 } }
         }
       }
     }

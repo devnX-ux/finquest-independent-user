@@ -30,7 +30,7 @@ const AGENTS = [
   },
   {
     id:    'strategist',
-    name:  'STRATEGIST',
+    name:  'COACH',
     role:  'Improvement Plan',
     color: '#50c878',
     icon:  'target',
@@ -57,13 +57,12 @@ function initSocket() {
     const msg = JSON.parse(event.data);
     
     if (msg.type === 'agent.start') {
-      const idx = AGENTS.findIndex(a => a.id === msg.agentId);
-      if (idx !== -1) activateAgent(idx, false, true); // Visual transition only
+      console.log(`Backend started generating: ${msg.agentId}`);
     }
     
     if (msg.type === 'agent.output') {
-      if (window.runAgentFlow) {
-        window.runAgentFlow(msg.agentId, msg.payload);
+      if (window.queueAgentFlow) {
+        window.queueAgentFlow(msg.agentId, msg.payload);
       } else {
         updateAgentWithData(msg.agentId, msg.payload);
       }
@@ -292,6 +291,11 @@ async function handleFileUpload(file) {
       transactionData = json.data;
       window.transactionData = transactionData;
       console.log('✅ Data loaded:', transactionData);
+      
+      // Prep data for the storytelling visuals
+      if (typeof window.prepAnalysisData === 'function') {
+        window.prepAnalysisData(transactionData);
+      }
       
       // Open socket and start pipeline
       if (!socket || socket.readyState !== WebSocket.OPEN) initSocket();
