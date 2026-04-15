@@ -166,7 +166,7 @@ async function activateAgent(idx, manualClick = false, visualOnly = false) {
     // Pipeline will handle the actual data push
   }
 
-  if (manualClick) highlightAgentSection(agent.id);
+  // manual click — no dashboard to scroll
 }
 
 async function speakSentence(agentId, text) {
@@ -264,9 +264,7 @@ function advanceNarration() {
   if (isTyping) { skipTyping(); return; }
   // Automated flow doesn't use manual advance between agents.
   // We can keep it to skip typing or show the final dashboard.
-  if (activeAgentIdx === AGENTS.length - 1 && transactionData) {
-     if (typeof runAnalysis === 'function') runAnalysis(transactionData);
-  }
+  // All agents done — nothing further needed, story canvas stays visible
 }
 
 async function handleFileUpload(file) {
@@ -292,11 +290,16 @@ async function handleFileUpload(file) {
       window.transactionData = transactionData;
       console.log('✅ Data loaded:', transactionData);
       
-      // Prep data for the storytelling visuals
+      // Prep analytics data
       if (typeof window.prepAnalysisData === 'function') {
         window.prepAnalysisData(transactionData);
       }
-      
+
+      // Seed the live visual canvas immediately from raw data
+      if (typeof window.initStoryCanvas === 'function') {
+        window.initStoryCanvas(transactionData);
+      }
+
       // Open socket and start pipeline
       if (!socket || socket.readyState !== WebSocket.OPEN) initSocket();
       
@@ -325,20 +328,6 @@ function skipToAction() {
   if (typeTimer) clearInterval(typeTimer);
   isTyping = false;
   activateAgent(AGENTS.length - 1);
-  if (typeof runAnalysis === 'function' && transactionData) runAnalysis(transactionData);
-}
-
-function highlightAgentSection(agentId) {
-  const overlay = document.getElementById('analysisOverlay');
-  if (!overlay || overlay.classList.contains('hidden')) return;
-  const map = { 
-    'spending-analyst': '#eyeGrid', 
-    'reality-check-analyst': '.stats-row', 
-    'economist': '.charts-duo', 
-    'strategist': '.summary-section' 
-  };
-  const target = overlay.querySelector(map[agentId]);
-  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 
