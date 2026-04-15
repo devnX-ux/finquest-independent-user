@@ -45,8 +45,44 @@ let narrationLineIdx = 0;
 let typeTimer        = null;
 let isTyping         = false;
 let transactionData  = null;
-let currentNarration = '';
+let currentAgentData = null;
 let audioPlayer      = new Audio();
+let socket           = null;
+
+function initSocket() {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  socket = new WebSocket(`${protocol}//${window.location.host}/realtime`);
+  
+  socket.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    
+    if (msg.type === 'agent.start') {
+      const idx = AGENTS.findIndex(a => a.id === msg.agentId);
+      if (idx !== -1) activateAgent(idx, false, true); // Visual transition only
+    }
+    
+    if (msg.type === 'agent.output') {
+      if (window.runAgentFlow) {
+        window.runAgentFlow(msg.agentId, msg.payload);
+      } else {
+        updateAgentWithData(msg.agentId, msg.payload);
+      }
+    }
+    
+    if (msg.type === 'pipeline.complete') {
+      console.log('✅ Pipeline finished. Waiting for story to conclude...');
+    }
+    
+    if (msg.type === 'error') {
+      typeNarration("Technical error: " + msg.message);
+    }
+  };
+
+  socket.onclose = () => {
+    console.log('🔌 Socket disconnected. Retrying in 3s...');
+    setTimeout(initSocket, 3000);
+  };
+}
 
 
 /* ════════════════════════════════
@@ -90,13 +126,13 @@ function buildAgentCards() {
 /* ════════════════════════════════
    ACTIVATE AGENT
    ════════════════════════════════ */
-async function activateAgent(idx, manualClick = false) {
-  activeAgentIdx   = idx;
+async function activateAgent(idx, manualClick = false, visualOnly = false) {
+  activeAgentIdx = idx;
   const agent = AGENTS[idx];
 
   AGENTS.forEach((a, i) => {
-    const card    = document.getElementById('agentCard-' + a.id);
-    const status  = document.getElementById('acStatus-' + a.id);
+    const card = document.getElementById('agentCard-' + a.id);
+    const status = document.getElementById('acStatus-' + a.id);
     const nameRow = card.querySelector('.ac-name-row');
 
     if (i === idx) {
@@ -126,38 +162,44 @@ async function activateAgent(idx, manualClick = false) {
 
   updateNarrAvatar(agent);
 
-  if (transactionData) {
+  if (!visualOnly) {
     typeNarration("Thinking...");
-    try {
-      const resp = await fetch('/api/generate-agent-response', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agentId: agent.id, transactionData: transactionData })
-      });
-      const json = await resp.json();
-      if (json.success) {
-        currentNarration = json.response;
-        typeNarration(currentNarration);
-        
-        // Fetch and play TTS
-        const ttsResp = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agentId: agent.id, text: currentNarration })
-        });
-        const ttsJson = await ttsResp.json();
-        if (ttsJson.success) {
-          audioPlayer.src = ttsJson.audioUrl;
-          audioPlayer.play();
-        }
-      }
-    } catch (e) {
-      console.error('Agent activation error:', e);
-      typeNarration("I'm having trouble connecting right now. Let me try again later.");
-    }
+    // Pipeline will handle the actual data push
   }
 
   if (manualClick) highlightAgentSection(agent.id);
+}
+
+async function speakSentence(agentId, text) {
+  try {
+    const ttsResp = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId, text })
+    });
+    const ttsJson = await ttsResp.json();
+    if (ttsJson.success) {
+      audioPlayer.src = ttsJson.audioUrl;
+      // return a promise that resolves when audio ends
+      return new Promise((resolve) => {
+        audioPlayer.onended = resolve;
+        audioPlayer.onerror = resolve;
+        audioPlayer.play();
+      });
+    }
+  } catch (e) {
+    console.error('TTS error:', e);
+  }
+}
+
+window.speakSentence = speakSentence;
+
+async function updateAgentWithData(agentId, data) {
+  // Legacy fallback
+  const agent = AGENTS.find(a => a.id === agentId);
+  if (!agent) return;
+  typeNarration(data.insight);
+  speakSentence(agentId, data.insight);
 }
 
 
@@ -221,14 +263,10 @@ function skipTyping() {
 
 function advanceNarration() {
   if (isTyping) { skipTyping(); return; }
-
-  // Check if there are more agents in the sequence
-  if (activeAgentIdx < AGENTS.length - 1) {
-    activateAgent(activeAgentIdx + 1);
-  } else {
-    // End of sequence — maybe show a final message or trigger the analysis overlay
-    typeNarration("Analysis complete. You can review the full breakdown in the dashboard.");
-    if (typeof runAnalysis === 'function') runAnalysis(transactionData);
+  // Automated flow doesn't use manual advance between agents.
+  // We can keep it to skip typing or show the final dashboard.
+  if (activeAgentIdx === AGENTS.length - 1 && transactionData) {
+     if (typeof runAnalysis === 'function') runAnalysis(transactionData);
   }
 }
 
@@ -252,10 +290,22 @@ async function handleFileUpload(file) {
     const json = await resp.json();
     if (json.success) {
       transactionData = json.data;
+      window.transactionData = transactionData;
       console.log('✅ Data loaded:', transactionData);
       
-      // Start the agent flow
-      await activateAgent(0);
+      // Open socket and start pipeline
+      if (!socket || socket.readyState !== WebSocket.OPEN) initSocket();
+      
+      // Wait a moment for socket to open if needed
+      const checkSocket = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) {
+          clearInterval(checkSocket);
+          socket.send(JSON.stringify({ 
+            type: 'pipeline.start', 
+            transactionData: transactionData 
+          }));
+        }
+      }, 100);
     } else {
       typeNarration("Sorry, I couldn't process that PDF. Make sure it's a valid bank statement.");
     }
@@ -352,10 +402,9 @@ window.skipTyping     = skipTyping;
    INIT
    ════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
+  initSocket();
   buildAgentCards();
-  
-  // Initial state — don't activate yet, wait for upload or just show 1st agent
-  activateAgent(0);
+  activateAgent(0, false, true); 
 
   document.getElementById('btnNarrNext').addEventListener('click', advanceNarration);
   document.getElementById('btnNarrSkip').addEventListener('click', skipToAction);

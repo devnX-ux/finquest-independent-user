@@ -1,0 +1,12 @@
+{
+  "ignore": [
+    "public/audio/*",
+    "node_modules",
+    ".git",
+    "scratch/*",
+    "*.log"
+  ],
+  "delay": "1000",
+  "ext": "js,json,html,css",
+  "legacyWatch": true
+}

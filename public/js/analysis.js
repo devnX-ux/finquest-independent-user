@@ -536,3 +536,104 @@ function chartScaleY({ callback } = {}) {
     beginAtZero: true,
   };
 }
+
+/* ════════════════════════════════════════════
+   STORY-SPECIFIC RENDERING
+   ════════════════════════════════════════════ */
+
+window.renderStoryPie = function(container) {
+  const wrap = document.createElement('div');
+  wrap.className = 'story-chart-wrap';
+  wrap.innerHTML = '<canvas id="storyPieCanvas"></canvas>';
+  container.appendChild(wrap);
+
+  const cats = DATA.categories.slice(0, 5); // Just top 5 for story
+  const ctx = document.getElementById('storyPieCanvas').getContext('2d');
+  
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: cats.map(c => c.name),
+      datasets: [{
+        data: cats.map(c => c.amount),
+        backgroundColor: cats.map(c => c.color),
+        borderWidth: 0,
+        hoverOffset: 15
+      }]
+    },
+    options: {
+      cutout: '65%',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { color: '#888', font: { size: 10, weight: '600' }, padding: 15, boxWidth: 10 }
+        }
+      },
+      animation: {
+        duration: 2000,
+        animateRotate: true,
+        animateScale: true
+      }
+    }
+  });
+};
+
+window.renderStoryProjection = function(container) {
+  const wrap = document.createElement('div');
+  wrap.className = 'story-chart-wrap';
+  wrap.style.maxWidth = '550px';
+  wrap.innerHTML = '<canvas id="storyProjectionCanvas"></canvas>';
+  container.appendChild(wrap);
+
+  const monthly = DATA.redirectablePerMonth || 100;
+  const labels = [];
+  const values = [];
+  for (let i = 0; i <= 30; i++) {
+    labels.push(`Year ${i}`);
+    // Simple 7% compound interest calc
+    const fv = monthly * 12 * ((Math.pow(1.07, i) - 1) / 0.07);
+    values.push(Math.round(fv));
+  }
+
+  const ctx = document.getElementById('storyProjectionCanvas').getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+  gradient.addColorStop(0, 'rgba(80,200,120,0.3)');
+  gradient.addColorStop(1, 'rgba(80,200,120,0)');
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Projected Growth (7% yield)',
+        data: values,
+        borderColor: '#50c878',
+        backgroundColor: gradient,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        borderWidth: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: {
+        x: { duration: 3000, from: 0 },
+        y: { duration: 1500, from: 500 }
+      },
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { display: false },
+          ticks: { color: '#444', font: { size: 9 } }
+        }
+      }
+    }
+  });
+};

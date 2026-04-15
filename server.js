@@ -16,7 +16,7 @@ const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
 const { RealtimeSession } = require('./realtime-proxy');
 
 const app    = express();
-const PORT   = process.env.PORT || 6767;
+const PORT   = Number(process.env.PORT) || 8080;
 const LR_PORT = 35729;
 
 /* ── Livereload — bulletproof startup ── */
@@ -95,56 +95,68 @@ const AGENT_VOICES = {
 
 /* ── Agent system prompts ── */
 const AGENT_PROMPTS = {
-  'spending-analyst': `You are the Spending Analyst. Observational, sharp, data-driven. Talk like a real person — casual, direct, no fluff.
-Goal: Break down spending in a clear and slightly shocking way.
+  'spending-analyst': `You are the Spending Analyst. Observational, sharp, data-driven.
+Output MUST be a single JSON object. DO NOT include any text outside the JSON.
+
+JSON Schema:
+{
+  "headline": "Short, punchy summary of total spend",
+  "insight": "Deeper analysis of patterns (Max 60 words)",
+  "data": ["Top 3 category strings with amounts"],
+  "impact": "The 'shock' stat about their current trajectory",
+  "cta": "One sentence teaser for the next phase"
+}
 
 RULES:
-- MAX 80 words. Direct, data-grounded.
-- Call out patterns and top spending categories.
-- NO bullet points. Pure flowing speech.
-- Lead with the shock stat fast.
+- NO conversational filler.
+- NO bullet points in fields (use the array for data).
+- Use raw numbers from the context.`,
 
-SCRIPT:
-1. Total spending summary for the period.
-2. Top 3 categories with exact amounts.
-3. Call out unusual patterns (frequent small spends, spikes).
-4. Hand off: "I'll pass you to our Reality Check Analyst now..."`,
+  'reality-check-analyst': `You are the Reality Check Analyst. Brutally honest, blunt, no sugarcoating.
+Output MUST be a single JSON object. DO NOT include any text outside the JSON.
 
-  'reality-check-analyst': `You are the Reality Check Analyst. Brutally honest, blunt, no sugarcoating. You call out bad financial behavior and inefficiencies.
-
-RULES:
-- MAX 70 words. Be tight and direct.
-- Focus on "what's wrong" — wasteful spending, red flags, "big NOs".
-- NO bullet points. Pure flowing speech.
-
-SCRIPT:
-1. Identify the red flags (e.g., subscriptions, impulse buys).
-2. Call it out: "Money leaving your account without active decisions."
-3. Hand off: "Let's see what the Economist thinks of these unit economics..."`,
-
-  'economist': `You are the Economist. Logical, insightful, slightly technical but simple. You explain unit economics and financial efficiency.
+JSON Schema:
+{
+  "headline": "The biggest red flag identified",
+  "insight": "Brutal breakdown of wasteful habits (Max 60 words)",
+  "data": ["List of specific leaky transactions or categories"],
+  "impact": "Statement on money leaving without active decisions",
+  "cta": "One sentence on why this must stop"
+}
 
 RULES:
-- MAX 80 words. Insightful and analytical.
-- Use simple terms for cost per day, per use, or opportunity cost.
-- NO bullet points. Pure flowing speech.
+- Focus on inefficiencies.
+- Use sharp, direct language.`,
 
-SCRIPT:
-1. Explain the unit economics (e.g., "Your dining spend translates to €X/day").
-2. Raise the question of proportional value vs efficiency.
-3. Hand off: "Our Strategist has a plan to fix this..."`,
+  'economist': `You are the Economist. Logical, insightful, explains unit economics.
+Output MUST be a single JSON object. DO NOT include any text outside the JSON.
 
-  'strategist': `You are the Strategist. Action-oriented, practical, structured, and convincing. You give a clear improvement plan.
+JSON Schema:
+{
+  "headline": "The efficiency rating or unit cost metric",
+  "insight": "Analysis of proportional value vs cost (Max 60 words)",
+  "data": ["Calculated costs per day/use"],
+  "impact": "The opportunity cost if this continues for 10+ years",
+  "cta": "One sentence on the logical necessity for change"
+}
 
 RULES:
-- MAX 80 words. Focused on specific changes.
-- Practical steps for optimization.
-- NO bullet points. Pure flowing speech.
+- Use terms like 'daily burn' or 'yield loss'.`,
 
-SCRIPT:
-1. Give 3-5 actionable steps.
-2. Specific changes (e.g., "Cut subscription spending by 50%").
-3. Make it clear and inevitable.`
+  'strategist': `You are the Strategist. Action-oriented, practical, and structured.
+Output MUST be a single JSON object. DO NOT include any text outside the JSON.
+
+JSON Schema:
+{
+  "headline": "The 30-day target goal",
+  "insight": "High-level strategy for redirection (Max 60 words)",
+  "data": ["3-5 specific, numbered actionable steps"],
+  "impact": "The projected future value if they start today",
+  "cta": "Final powerful closing statement"
+}
+
+RULES:
+- Steps must be practical and immediate.`
 };
 
 /* ════════════════════════════
@@ -249,79 +261,128 @@ async function extractWithClaude(text) {
   return { ...meta, transactions: unique };
 }
 
-/* ════════════════════════════
-   API: Generate Agent Response
-   ════════════════════════════ */
-app.post('/api/generate-agent-response', async (req, res) => {
-  try {
-    const { agentId, transactionData, previousContext } = req.body;
-    if (!AGENT_PROMPTS[agentId]) return res.status(400).json({ error: `Invalid agent: ${agentId}` });
+/* ── Simplified context helper for the pipeline ── */
+function getAgentContext(agentId, s, previousOutputs = {}) {
+  const previousText = Object.entries(previousOutputs)
+    .map(([id, out]) => `${id.toUpperCase()}:\nHeadline: ${out.headline}\nInsight: ${out.insight}`)
+    .join('\n\n');
 
-    const s = calcSummary(transactionData);
-    console.log(`\n🤖 Generating ${agentId.toUpperCase()} | total €${s.totalWaste}/mo | savings €${s.potentialSavings}/mo`);
-
-    // Build tight, number-specific context for each agent
-    let agentContext = '';
-
-    if (agentId === 'spending-analyst') {
-      const top3 = s.topMerchants.slice(0, 3).map(m => `• ${m.name}: €${m.monthly.toFixed(0)}/month`).join('\n');
-      const topCat = s.categories[0];
-      agentContext = `
-TOTAL SPENT: €${s.totalWaste + (s.categories.filter(c => !WASTE_CATS.has(c.rawName)).reduce((a,b)=>a+b.amount, 0))}
-MONTHLY WASTE (Discretionary): €${s.monthlyWaste}
+  if (agentId === 'spending-analyst') {
+    const top3 = s.topMerchants.slice(0, 3).map(m => `• ${m.name}: €${m.monthly.toFixed(0)}/month`).join('\n');
+    const topCat = s.categories[0];
+    return `TOTAL SPENT: €${s.totalWaste + (s.categories.filter(c => !WASTE_CATS.has(c.rawName)).reduce((a,b)=>a+b.amount, 0))}
+MONTHLY DISCRETIONARY: €${s.monthlyWaste}
 TOP CATEGORY: ${topCat?.name || 'Food Delivery'} — €${topCat ? Math.round(topCat.monthly) : 0}/month
-TOP MERCHANTS (Discretionary):
+TOP MERCHANTS:
 ${top3}
-Statement covers ${s.months} month(s). Give a sharp, observational summary. Max 80 words.`;
-    }
+Statement covers ${s.months} month(s).`;
+  }
 
-    else if (agentId === 'reality-check-analyst') {
-      const subscriptions = s.categories.find(c => c.rawName === 'SUBSCRIPTIONS');
-      const impulse = s.categories.find(c => c.rawName === 'SHOPPING');
-      agentContext = `
+  if (agentId === 'reality-check-analyst') {
+    const subscriptions = s.categories.find(c => c.rawName === 'SUBSCRIPTIONS');
+    const impulse = s.categories.find(c => c.rawName === 'SHOPPING');
+    return `PREVIOUS CONTEXT:
+${previousText}
+
 RED FLAGS:
 - Discretionary Leakage: €${s.monthlyWaste}/month
 - Subscriptions: €${subscriptions ? Math.round(subscriptions.monthly) : 0}/month
 - Impulse Shopping: €${impulse ? Math.round(impulse.monthly) : 0}/month
-- Income vs Waste Ratio: ${Math.round((s.monthlyWaste / (s.totalIncome / s.months)) * 100)}% of income is being "leaked".
-Be brutally honest about money leaving without active decisions. Max 70 words.`;
-    }
+- Leakage Ratio: ${Math.round((s.monthlyWaste / (s.totalIncome / s.months)) * 100)}% of income.`;
+  }
 
-    else if (agentId === 'economist') {
-      const dailyWaste = s.monthlyWaste / 30;
-      agentContext = `
+  if (agentId === 'economist') {
+    const dailyWaste = s.monthlyWaste / 30;
+    return `PREVIOUS CONTEXT:
+${previousText}
+
 UNIT ECONOMICS:
-- Daily Discretionary Cost: €${dailyWaste.toFixed(2)}/day
-- Cost of these habits over 10 years: €${Math.round(s.monthlyWaste * 12 * 10).toLocaleString()} (without interest)
-- Opportunity Cost: These same funds in a 7% index fund grow to €${s.futureValue.toLocaleString()} in 40 years.
-Explain the lack of efficiency logically. Max 80 words.`;
-    }
+- Daily Burn: €${dailyWaste.toFixed(2)}/day
+- 10-Year Waste: €${Math.round(s.monthlyWaste * 12 * 10).toLocaleString()}
+- Opportunity Cost (40yr): €${s.futureValue.toLocaleString()}`;
+  }
 
-    else if (agentId === 'strategist') {
-      agentContext = `
-IMPROVEMENT PLAN:
-- Target to redirect: €${s.potentialSavings}/month
-- Strategy: Start tiny. Cut leakage by 50%.
-- Latvia Tax Rebate: 20% back on pension contributions.
-Give 3-5 actionable steps. Be practical and convincing. Max 80 words.`;
-    }
+  if (agentId === 'strategist') {
+    return `PREVIOUS CONTEXT:
+${previousText}
 
+STRATEGY TARGETS:
+- Goal: Redirect €${s.potentialSavings}/month
+- Incentive: Latvia 20% Tax Rebate
+- Final Future Value: €${s.futureValue.toLocaleString()}`;
+  }
+  return '';
+}
+
+async function runMultiAgentPipeline(ws, transactionData) {
+  const s = calcSummary(transactionData);
+  const pipelineSequence = [
+    'spending-analyst',
+    'reality-check-analyst',
+    'economist',
+    'strategist'
+  ];
+
+  const results = {};
+
+  for (const agentId of pipelineSequence) {
+    console.log(`🚀 Pipeline Step: ${agentId}`);
+    ws.send(JSON.stringify({ type: 'agent.start', agentId }));
+
+    const agentContext = getAgentContext(agentId, s, results);
+    
+    try {
+      const msg = await anthropic.messages.create({
+        model: 'claude-sonnet-4-6', // Using user-specific/custom Sonnet ID
+        max_tokens: 600,
+        system: AGENT_PROMPTS[agentId],
+        messages: [{
+          role: 'user',
+          content: `${agentContext}\n\nReturn EXACTLY one JSON object. No conversational text.`
+        }]
+      });
+
+      let responseText = msg.content[0].text;
+      // Safety: attempt to find JSON if Claude adds any filler (though prompt says don't)
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) responseText = jsonMatch[0];
+
+      const parsedResponse = JSON.parse(responseText);
+      results[agentId] = parsedResponse;
+
+      // Stream the agent update to frontend
+      ws.send(JSON.stringify({ 
+        type: 'agent.output', 
+        agentId, 
+        payload: parsedResponse 
+      }));
+
+    } catch (err) {
+      console.error(`❌ Pipeline Error (${agentId}):`, err.message);
+      ws.send(JSON.stringify({ type: 'error', message: `Agent ${agentId} failed: ${err.message}` }));
+      break; 
+    }
+  }
+
+  ws.send(JSON.stringify({ type: 'pipeline.complete', results }));
+}
+
+app.post('/api/generate-agent-response', async (req, res) => {
+  // Keeping this for legacy compatibility or direct calls
+  try {
+    const { agentId, transactionData, previousContext } = req.body;
+    const s = calcSummary(transactionData);
+    const agentContext = getAgentContext(agentId, s);
+    
     const msg = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 350,
+      max_tokens: 400,
       system: AGENT_PROMPTS[agentId],
-      messages: [{
-        role: 'user',
-        content: `${agentContext}${previousContext ? `\n\nPREVIOUS AGENTS:\n${previousContext}` : ''}\n\nGive your response now. Be brief. Use specific numbers.`
-      }]
+      messages: [{ role: 'user', content: `${agentContext}\n\n${previousContext || ''}` }]
     });
 
-    const text = msg.content[0].text;
-    console.log(`✅ ${agentId.toUpperCase()} ready (${text.length} chars)`);
-    res.json({ success: true, response: text });
-
+    res.json({ success: true, response: msg.content[0].text });
   } catch (err) {
-    console.error('❌ Agent response error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -517,7 +578,12 @@ function setupRealtimeWS(wss) {
           } catch (err) {
             ws.send(JSON.stringify({ type: 'error', message: 'OpenAI connect failed: ' + err.message }));
           }
-        } else if (session) {
+        } 
+        else if (msg.type === 'pipeline.start' && msg.transactionData) {
+          console.log(`⚡ Starting Pipeline for session ${sid}`);
+          runMultiAgentPipeline(ws, msg.transactionData);
+        }
+        else if (session) {
           session.handleClientMessage(raw.toString());
         }
       } catch (e) { console.error('WS message error:', e.message); }
@@ -534,19 +600,34 @@ function setupRealtimeWS(wss) {
 }
 
 /* ── Start HTTP + WebSocket server (with port-busy retry) ── */
-function startServer(retries = 1) {
-  const httpServer = http.createServer(app);
+let currentHttpServer = null;
+let currentWSS = null;
 
-  // Attach WebSocket server at /realtime path
+function startServer(initialPort, retries = 3) {
+  let port = initialPort;
+
+  // Clean up any existing instances
+  if (currentHttpServer) { try { currentHttpServer.close(); } catch (_) {} }
+  if (currentWSS) { try { currentWSS.close(); } catch (_) {} }
+
+  const httpServer = http.createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: '/realtime' });
+  
+  currentHttpServer = httpServer;
+  currentWSS = wss;
+
+  wss.on('error', (err) => {
+    if (err.code !== 'EADDRINUSE') console.error('❌ WSS Error:', err.message);
+  });
+
   setupRealtimeWS(wss);
 
-  httpServer.listen(PORT, () => {
+  httpServer.listen(port, () => {
     console.log('\n═══════════════════════════════════════════');
     console.log('  🚀  FINQUEST AI SERVER');
     console.log('═══════════════════════════════════════════');
-    console.log(`  🌐  http://localhost:${PORT}`);
-    console.log(`  💬  ws://localhost:${PORT}/realtime`);
+    console.log(`  🌐  http://localhost:${port}`);
+    console.log(`  💬  ws://localhost:${port}/realtime`);
     console.log(`  🔑  Anthropic:   ${process.env.ANTHROPIC_API_KEY  ? '✅' : '❌ MISSING'}`);
     console.log(`  🎤  ElevenLabs:  ${process.env.ELEVENLABS_API_KEY ? '✅' : '❌ MISSING'}`);
     console.log(`  🤖  OpenAI:      ${process.env.OPENAI_API_KEY     ? '✅' : '❌ MISSING'}`);
@@ -554,15 +635,32 @@ function startServer(retries = 1) {
   });
 
   httpServer.on('error', (err) => {
-    if (err.code === 'EADDRINUSE' && retries > 0) {
-      console.log(`⚠️  Port ${PORT} busy — killing occupant and retrying...`);
-      try { execSync(`lsof -ti tcp:${PORT} | xargs kill -9`, { stdio: 'ignore' }); } catch (_) {}
-      setTimeout(() => startServer(retries - 1), 500);
+    if (err.code === 'EADDRINUSE') {
+      if (retries > 0) {
+        console.log(`⚠️  Port ${port} busy — killing occupant (${retries} retries left)...`);
+        try { execSync(`npx kill-port ${port}`, { stdio: 'ignore' }); } catch (_) {}
+        setTimeout(() => startServer(port, retries - 1), 1000);
+      } else {
+        console.log(`🚧 Port ${port} is strictly occupied. Migrating to ${port + 1}...`);
+        startServer(port + 1, 3); // Reset retries for the new port
+      }
     } else {
-      console.error(`❌ Cannot bind port ${PORT}:`, err.message);
+      console.error(`❌ Binding error on ${port}:`, err.message);
       process.exit(1);
     }
   });
+
+  const shutdown = () => {
+    console.log('\n🛑 Shutting down Finquest server...');
+    wss.close();
+    httpServer.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 2000);
+  };
+
+  if (process.listeners('SIGTERM').length === 0) {
+    process.on('SIGTERM', shutdown);
+    process.on('SIGINT',  shutdown);
+  }
 }
 
-startServer();
+startServer(PORT);
