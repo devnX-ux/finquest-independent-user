@@ -75,87 +75,76 @@ const EL_URL = 'https://api.elevenlabs.io/v1';
 const EL_KEY = process.env.ELEVENLABS_API_KEY;
 
 const AGENT_VOICES = {
-  analyst: {
-    voiceId: 'IKne3meq5aSn9XLyUdCD',   // Charlie – casual, upbeat Australian male. Natural, friendly, not stiff
+  'spending-analyst': {
+    voiceId: 'IKne3meq5aSn9XLyUdCD',   // Charlie – casual, upbeat Australian male
     settings: { stability: 0.28, similarity_boost: 0.80, style: 0.62, use_speaker_boost: true }
   },
-  economist: {
-    voiceId: 'bIHbv24MWmeRgasZH58o',   // Will – warm, conversational British male. Like a smart mate explaining things
+  'reality-check-analyst': {
+    voiceId: 'bIHbv24MWmeRgasZH58o',   // Will – warm, conversational British male
     settings: { stability: 0.32, similarity_boost: 0.78, style: 0.58, use_speaker_boost: true }
   },
-  projector: {
-    voiceId: 'TX3LPaxmHKxFdv7VOQHJ',  // Liam – energetic, social/upbeat. Genuinely excited feel
+  'economist': {
+    voiceId: 'TX3LPaxmHKxFdv7VOQHJ',  // Liam – energetic, social/upbeat
     settings: { stability: 0.22, similarity_boost: 0.82, style: 0.72, use_speaker_boost: true }
   },
-  coach: {
-    voiceId: 'XrExE9yKIg1WjnnlVkGX',   // Matilda – warm, caring American female. Like a supportive friend
+  'strategist': {
+    voiceId: 'XrExE9yKIg1WjnnlVkGX',   // Matilda – warm, caring American female
     settings: { stability: 0.30, similarity_boost: 0.80, style: 0.65, use_speaker_boost: true }
   }
 };
 
 /* ── Agent system prompts ── */
 const AGENT_PROMPTS = {
-  analyst: `You are the Analyst. Curious, friendly, data-obsessed. Talk like a real person — casual, warm, no fluff.
+  'spending-analyst': `You are the Spending Analyst. Observational, sharp, data-driven. Talk like a real person — casual, direct, no fluff.
+Goal: Break down spending in a clear and slightly shocking way.
 
 RULES:
-- MAX 80 words. No exceptions.
-- Contractions always: it's, you've, that's, you're
-- Natural pauses with "..." or "—"
+- MAX 80 words. Direct, data-grounded.
+- Call out patterns and top spending categories.
 - NO bullet points. Pure flowing speech.
 - Lead with the shock stat fast.
 
 SCRIPT:
-1. One opener: "So I found something interesting..."
-2. THE SHOCK STAT: their top wasteful category, monthly cost, what that is per year
-3. Name the top 2-3 wasteful merchants with amounts
-4. One killer comparison ("that's a weekend trip every single month")
-5. Hand off: "Let me pass this to our economist..."`,
+1. Total spending summary for the period.
+2. Top 3 categories with exact amounts.
+3. Call out unusual patterns (frequent small spends, spikes).
+4. Hand off: "I'll pass you to our Reality Check Analyst now..."`,
 
-  economist: `You are the Behavioral Economist. Warm, understanding friend — never a lecturer. No shame, pure empathy.
+  'reality-check-analyst': `You are the Reality Check Analyst. Brutally honest, blunt, no sugarcoating. You call out bad financial behavior and inefficiencies.
 
 RULES:
-- MAX 60 words. Be tight.
-- Contractions always: you're, it's, that's, I'm
-- ONE psychological trigger explained simply
+- MAX 70 words. Be tight and direct.
+- Focus on "what's wrong" — wasteful spending, red flags, "big NOs".
 - NO bullet points. Pure flowing speech.
 
 SCRIPT:
-1. Normalize immediately: "This is so normal — here's why..."
-2. Name ONE trigger (end-of-week fatigue / convenience trap / dopamine hit from delivery apps)
-3. Reframe: "You're not bad with money. Your brain just loves the easy win."
-4. Hand off: "Now watch what our projector shows you..."`,
+1. Identify the red flags (e.g., subscriptions, impulse buys).
+2. Call it out: "Money leaving your account without active decisions."
+3. Hand off: "Let's see what the Economist thinks of these unit economics..."`,
 
-  projector: `You are the Future Projector. Genuinely excited about compound interest — like you just discovered something insane and HAVE to share it.
-
-RULES:
-- MAX 80 words. Every word earns its place.
-- Contractions: it's, you've, that's, you'd
-- Real excitement: "Okay wait—", "No seriously—", "I love this part—"
-- USE THE EXACT NUMBERS given to you. Do not approximate.
-- NO bullet points. Pure flowing excited speech.
-
-SCRIPT:
-1. "Okay, this is where it gets exciting!"
-2. THE MATH: save €X/month → €Y total after Z years at 7%
-3. The free money line: "You put in €A, interest gives you €B — that's FREE money"
-4. Per-burger math: "Every €10 you skip = €X at retirement"
-5. Hand off: "Coach, tell them how easy this first step is..."`,
-
-  coach: `You are the Motivational Coach. Warm, direct, believes in the person completely. Like your most supportive friend who also gives great advice.
+  'economist': `You are the Economist. Logical, insightful, slightly technical but simple. You explain unit economics and financial efficiency.
 
 RULES:
-- MAX 70 words. Tight and powerful.
-- Contractions: you're, it's, you've, you'll, I'm
-- Natural warmth: "Here's the thing...", "Listen...", "One decision..."
-- NO bullet points. Flowing, warm speech.
-- Make action feel tiny and inevitable.
+- MAX 80 words. Insightful and analytical.
+- Use simple terms for cost per day, per use, or opportunity cost.
+- NO bullet points. Pure flowing speech.
 
 SCRIPT:
-1. "Here's the real question..." — future self visualization, ONE sentence
-2. Make it tiny: "One two-minute decision. Then it's automatic."
-3. THE ASK: "Start with just €X/month" (use their exact calculated amount)
-4. The bonus: "Plus Latvia gives you 20% of that back — basically free money"
-5. Powerful CTA: "Your future self is counting on you. Ready?"`,
+1. Explain the unit economics (e.g., "Your dining spend translates to €X/day").
+2. Raise the question of proportional value vs efficiency.
+3. Hand off: "Our Strategist has a plan to fix this..."`,
+
+  'strategist': `You are the Strategist. Action-oriented, practical, structured, and convincing. You give a clear improvement plan.
+
+RULES:
+- MAX 80 words. Focused on specific changes.
+- Practical steps for optimization.
+- NO bullet points. Pure flowing speech.
+
+SCRIPT:
+1. Give 3-5 actionable steps.
+2. Specific changes (e.g., "Cut subscription spending by 50%").
+3. Make it clear and inevitable.`
 };
 
 /* ════════════════════════════
@@ -269,48 +258,52 @@ app.post('/api/generate-agent-response', async (req, res) => {
     if (!AGENT_PROMPTS[agentId]) return res.status(400).json({ error: `Invalid agent: ${agentId}` });
 
     const s = calcSummary(transactionData);
-    console.log(`\n🤖 Generating ${agentId.toUpperCase()} | waste €${s.monthlyWaste}/mo | savings €${s.potentialSavings}/mo | future €${s.futureValue.toLocaleString()}`);
+    console.log(`\n🤖 Generating ${agentId.toUpperCase()} | total €${s.totalWaste}/mo | savings €${s.potentialSavings}/mo`);
 
     // Build tight, number-specific context for each agent
     let agentContext = '';
 
-    if (agentId === 'analyst') {
+    if (agentId === 'spending-analyst') {
       const top3 = s.topMerchants.slice(0, 3).map(m => `• ${m.name}: €${m.monthly.toFixed(0)}/month`).join('\n');
       const topCat = s.categories[0];
       agentContext = `
-MONTHLY WASTE: €${s.monthlyWaste}
-YEARLY WASTE:  €${s.monthlyWaste * 12}
-TOP WASTEFUL CATEGORY: ${topCat?.name || 'Food Delivery'} — €${topCat ? Math.round(topCat.monthly) : 0}/month
-TOP MERCHANTS:
+TOTAL SPENT: €${s.totalWaste + (s.categories.filter(c => !WASTE_CATS.has(c.rawName)).reduce((a,b)=>a+b.amount, 0))}
+MONTHLY WASTE (Discretionary): €${s.monthlyWaste}
+TOP CATEGORY: ${topCat?.name || 'Food Delivery'} — €${topCat ? Math.round(topCat.monthly) : 0}/month
+TOP MERCHANTS (Discretionary):
 ${top3}
-Statement covers ${s.months} month(s). Give the SHOCK STAT. Max 80 words.`;
+Statement covers ${s.months} month(s). Give a sharp, observational summary. Max 80 words.`;
+    }
+
+    else if (agentId === 'reality-check-analyst') {
+      const subscriptions = s.categories.find(c => c.rawName === 'SUBSCRIPTIONS');
+      const impulse = s.categories.find(c => c.rawName === 'SHOPPING');
+      agentContext = `
+RED FLAGS:
+- Discretionary Leakage: €${s.monthlyWaste}/month
+- Subscriptions: €${subscriptions ? Math.round(subscriptions.monthly) : 0}/month
+- Impulse Shopping: €${impulse ? Math.round(impulse.monthly) : 0}/month
+- Income vs Waste Ratio: ${Math.round((s.monthlyWaste / (s.totalIncome / s.months)) * 100)}% of income is being "leaked".
+Be brutally honest about money leaving without active decisions. Max 70 words.`;
     }
 
     else if (agentId === 'economist') {
-      const topCat = s.categories[0]?.name || 'Food Delivery';
+      const dailyWaste = s.monthlyWaste / 30;
       agentContext = `
-The analyst found €${s.monthlyWaste}/month wasted, mostly on ${topCat}.
-Pick ONE psychological trigger. Be warm, no judgment. MAX 60 words.`;
+UNIT ECONOMICS:
+- Daily Discretionary Cost: €${dailyWaste.toFixed(2)}/day
+- Cost of these habits over 10 years: €${Math.round(s.monthlyWaste * 12 * 10).toLocaleString()} (without interest)
+- Opportunity Cost: These same funds in a 7% index fund grow to €${s.futureValue.toLocaleString()} in 40 years.
+Explain the lack of efficiency logically. Max 80 words.`;
     }
 
-    else if (agentId === 'projector') {
+    else if (agentId === 'strategist') {
       agentContext = `
-USE THESE EXACT NUMBERS — do not change or approximate:
-• Monthly savings potential: €${s.potentialSavings}
-• Over 40 years at 7% annual return
-• Total you'd contribute: €${s.totalContributed.toLocaleString()}
-• Interest earned (free money): €${s.interestEarned.toLocaleString()}
-• TOTAL FUTURE VALUE: €${s.futureValue.toLocaleString()}
-• Every €10 skipped = €${s.per10} at retirement
-
-Be genuinely excited. Use these exact figures. MAX 80 words.`;
-    }
-
-    else if (agentId === 'coach') {
-      agentContext = `
-Starting amount to recommend: €${s.potentialSavings}/month
-Future value if they do: €${s.futureValue.toLocaleString()}
-Make first step tiny. Mention Latvia 20% tax rebate. Powerful CTA. MAX 70 words.`;
+IMPROVEMENT PLAN:
+- Target to redirect: €${s.potentialSavings}/month
+- Strategy: Start tiny. Cut leakage by 50%.
+- Latvia Tax Rebate: 20% back on pension contributions.
+Give 3-5 actionable steps. Be practical and convincing. Max 80 words.`;
     }
 
     const msg = await anthropic.messages.create({

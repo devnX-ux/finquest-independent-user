@@ -3,3 +3,5 @@ node_modules/
 *.log
 .env
 public/audio/
+scratch/
+statement_text.txt

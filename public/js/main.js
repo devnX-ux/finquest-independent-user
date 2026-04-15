@@ -5,56 +5,36 @@
 /* ── Agent definitions ── */
 const AGENTS = [
   {
-    id: 'analyst',
-    name: 'ANALYST',
-    role: 'Data Analysis',
+    id:    'spending-analyst',
+    name:  'SPENDING ANALYST',
+    role:  'Data Breakdown',
     color: '#e8694a',
-    icon: 'scan-search',
-    lottie: 'https://lottie.host/511d132a-315a-43a1-9faa-72a6ff5e4812/LBeTBk6Pit.lottie',
-    narrations: [
-      'Processing your statement... Found <strong>247 transactions</strong>. Let me categorize these and find the interesting patterns...',
-      'You earned <strong>€2,986</strong> but spent <strong>€2,934</strong> — that\'s 99% of your income gone. You saved just <strong>€32</strong> in 100 days.',
-      'Three months ended at <strong>zero balance</strong>. One emergency = debt. The Economist will explain why this keeps happening.'
-    ]
+    icon:  'scan-search',
+    lottie: 'https://lottie.host/511d132a-315a-43a1-9faa-72a6ff5e4812/LBeTBk6Pit.lottie'
   },
   {
-    id: 'economist',
-    name: 'ECONOMIST',
-    role: 'Behavioral Patterns',
+    id:    'reality-check-analyst',
+    name:  'REALITY CHECK',
+    role:  'Brutal Honesty',
     color: '#9b59b6',
-    icon: 'trending-up',
-    lottie: 'https://lottie.host/5e0df0d4-bcf3-44ec-baf3-67bf01a7d24e/5PxLh9i1Vs.lottie',
-    narrations: [
-      'Your spending shows classic <strong>present-bias</strong>. You\'re optimizing for today while ignoring 46 years of future you.',
-      'That €750 India transfer? <strong>Loss aversion</strong> — helping family feels more urgent than your own retirement.',
-      'I found <strong>€114/month</strong> in invisible micro-transactions. Small enough that your brain treats them as zero.'
-    ]
+    icon:  'trending-up',
+    lottie: 'https://lottie.host/5e0df0d4-bcf3-44ec-baf3-67bf01a7d24e/5PxLh9i1Vs.lottie'
   },
   {
-    id: 'projector',
-    name: 'PROJECTOR',
-    role: 'Future Projections',
+    id:    'economist',
+    name:  'ECONOMIST',
+    role:  'Unit Economics',
     color: '#4a9eff',
-    icon: 'zap',
-    lottie: 'https://lottie.host/b2ec8a10-249f-4717-ae89-85a2a1eeb062/0jIDBa2Q9T.lottie',
-    narrations: [
-      'Two futures. Start <strong>€50/month at age 19</strong> — you reach <strong>€143,160</strong> at 65. Same at 35: <strong>€47,290</strong>.',
-      'You lose <strong>€96,000</strong> by waiting 16 years. Not by spending more — just by doing nothing.',
-      'Drag the slider below and watch your future change. Every €25 extra compounds into <strong>thousands more</strong> at retirement.'
-    ]
+    icon:  'zap',
+    lottie: 'https://lottie.host/b2ec8a10-249f-4717-ae89-85a2a1eeb062/0jIDBa2Q9T.lottie'
   },
   {
-    id: 'coach',
-    name: 'COACH',
-    role: 'Action Planning',
+    id:    'strategist',
+    name:  'STRATEGIST',
+    role:  'Improvement Plan',
     color: '#50c878',
-    icon: 'target',
-    lottie: 'https://lottie.host/5d3de642-311b-4a40-919f-c2e00d48b355/KXfBYr2DOf.lottie',
-    narrations: [
-      'Here\'s your <strong>3-step action plan</strong>. No lifestyle overhaul — just redirect the leakage you\'re already losing.',
-      'Stop 3 things: Temu (€74) + Bolt delivery (€11) + kiosk (€8). <strong>€93/month recovered</strong> immediately.',
-      'Set up Latvia 3rd pillar pension. €50/month costs you <strong>€40 after 20% tax rebate</strong>. Start today — not next month.'
-    ]
+    icon:  'target',
+    lottie: 'https://lottie.host/5d3de642-311b-4a40-919f-c2e00d48b355/KXfBYr2DOf.lottie'
   }
 ];
 
@@ -64,6 +44,9 @@ let activeAgentIdx   = 0;
 let narrationLineIdx = 0;
 let typeTimer        = null;
 let isTyping         = false;
+let transactionData  = null;
+let currentNarration = '';
+let audioPlayer      = new Audio();
 
 
 /* ════════════════════════════════
@@ -107,15 +90,14 @@ function buildAgentCards() {
 /* ════════════════════════════════
    ACTIVATE AGENT
    ════════════════════════════════ */
-function activateAgent(idx, manualClick = false, skipNarration = false) {
+async function activateAgent(idx, manualClick = false) {
   activeAgentIdx   = idx;
-  narrationLineIdx = 0;
+  const agent = AGENTS[idx];
 
   AGENTS.forEach((a, i) => {
     const card    = document.getElementById('agentCard-' + a.id);
     const status  = document.getElementById('acStatus-' + a.id);
     const nameRow = card.querySelector('.ac-name-row');
-    const player  = document.getElementById('lottie-' + a.id);
 
     if (i === idx) {
       card.classList.add('active');
@@ -127,7 +109,6 @@ function activateAgent(idx, manualClick = false, skipNarration = false) {
         waves.innerHTML = '<span></span><span></span><span></span>';
         nameRow.appendChild(waves);
       }
-      // All animations keep playing; active card just gains the ring via CSS
     } else {
       card.classList.remove('active');
       status.className = 'ac-status waiting';
@@ -137,15 +118,44 @@ function activateAgent(idx, manualClick = false, skipNarration = false) {
     }
   });
 
-  const agent = AGENTS[idx];
-  const bar   = document.getElementById('narrationBar');
+  const bar = document.getElementById('narrationBar');
   bar.style.setProperty('--narr-color', agent.color);
 
   const nameEl = document.getElementById('narrName');
-  nameEl.textContent = agent.name.charAt(0) + agent.name.slice(1).toLowerCase();
+  nameEl.textContent = agent.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
   updateNarrAvatar(agent);
-  if (!skipNarration) typeNarration(agent.narrations[0]);
+
+  if (transactionData) {
+    typeNarration("Thinking...");
+    try {
+      const resp = await fetch('/api/generate-agent-response', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: agent.id, transactionData: transactionData })
+      });
+      const json = await resp.json();
+      if (json.success) {
+        currentNarration = json.response;
+        typeNarration(currentNarration);
+        
+        // Fetch and play TTS
+        const ttsResp = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agentId: agent.id, text: currentNarration })
+        });
+        const ttsJson = await ttsResp.json();
+        if (ttsJson.success) {
+          audioPlayer.src = ttsJson.audioUrl;
+          audioPlayer.play();
+        }
+      }
+    } catch (e) {
+      console.error('Agent activation error:', e);
+      typeNarration("I'm having trouble connecting right now. Let me try again later.");
+    }
+  }
 
   if (manualClick) highlightAgentSection(agent.id);
 }
@@ -212,14 +222,48 @@ function skipTyping() {
 function advanceNarration() {
   if (isTyping) { skipTyping(); return; }
 
-  const agent = AGENTS[activeAgentIdx];
-  narrationLineIdx++;
-
-  if (narrationLineIdx < agent.narrations.length) {
-    typeNarration(agent.narrations[narrationLineIdx]);
-  } else if (activeAgentIdx < AGENTS.length - 1) {
+  // Check if there are more agents in the sequence
+  if (activeAgentIdx < AGENTS.length - 1) {
     activateAgent(activeAgentIdx + 1);
-    highlightAgentSection(AGENTS[activeAgentIdx].id);
+  } else {
+    // End of sequence — maybe show a final message or trigger the analysis overlay
+    typeNarration("Analysis complete. You can review the full breakdown in the dashboard.");
+    if (typeof runAnalysis === 'function') runAnalysis(transactionData);
+  }
+}
+
+async function handleFileUpload(file) {
+  if (!file) return;
+  
+  // Show thinking state in the UI
+  const thinking = document.getElementById('chatThinking');
+  if (thinking) thinking.style.opacity = '1';
+  typeNarration("Uploading and analyzing your statement...");
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const resp = await fetch('/api/upload-statement', {
+      method: 'POST',
+      body: formData
+    });
+    
+    const json = await resp.json();
+    if (json.success) {
+      transactionData = json.data;
+      console.log('✅ Data loaded:', transactionData);
+      
+      // Start the agent flow
+      await activateAgent(0);
+    } else {
+      typeNarration("Sorry, I couldn't process that PDF. Make sure it's a valid bank statement.");
+    }
+  } catch (e) {
+    console.error('Upload error:', e);
+    typeNarration("Connection error. Is the server running?");
+  } finally {
+    if (thinking) thinking.style.opacity = '0';
   }
 }
 
@@ -227,13 +271,18 @@ function skipToAction() {
   if (typeTimer) clearInterval(typeTimer);
   isTyping = false;
   activateAgent(AGENTS.length - 1);
-  if (typeof runAnalysis === 'function') runAnalysis('statement.pdf');
+  if (typeof runAnalysis === 'function' && transactionData) runAnalysis(transactionData);
 }
 
 function highlightAgentSection(agentId) {
   const overlay = document.getElementById('analysisOverlay');
   if (!overlay || overlay.classList.contains('hidden')) return;
-  const map = { analyst: '#eyeGrid', economist: '.charts-duo', projector: '.pension-section', coach: '.summary-section' };
+  const map = { 
+    'spending-analyst': '#eyeGrid', 
+    'reality-check-analyst': '.stats-row', 
+    'economist': '.charts-duo', 
+    'strategist': '.summary-section' 
+  };
   const target = overlay.querySelector(map[agentId]);
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -304,7 +353,22 @@ window.skipTyping     = skipTyping;
    ════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
   buildAgentCards();
+  
+  // Initial state — don't activate yet, wait for upload or just show 1st agent
   activateAgent(0);
+
   document.getElementById('btnNarrNext').addEventListener('click', advanceNarration);
   document.getElementById('btnNarrSkip').addEventListener('click', skipToAction);
+
+  // File Upload trigger
+  const navUpload = document.getElementById('navUpload');
+  if (navUpload) {
+    navUpload.addEventListener('click', () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.pdf';
+      input.onchange = (e) => handleFileUpload(e.target.files[0]);
+      input.click();
+    });
+  }
 });
