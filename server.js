@@ -19,6 +19,7 @@ const { RealtimeSession } = require('./realtime-proxy');
 const app    = express();
 const PORT   = Number(process.env.PORT) || 7777;
 const LR_PORT = 35729;
+const PARSER_SERVICE_URL = process.env.PARSER_SERVICE_URL || 'http://localhost:8001';
 
 /* ── Livereload — inject client always, start server best-effort ── */
 function startLivereload() {
@@ -149,6 +150,24 @@ RULES:
 - Steps must be practical and immediate.`
 };
 
+/* ── Python parser-service integration (non-blocking fallback) ── */
+async function parseWithPythonService(fileBuffer, filename) {
+  const FormData = require('form-data');
+  const form = new FormData();
+  form.append('file', fileBuffer, { filename, contentType: 'application/pdf' });
+
+  const response = await axios.post(
+    `${PARSER_SERVICE_URL}/api/parser/parse-statement`,
+    form,
+    {
+      headers: form.getHeaders(),
+      timeout: 60000,   // OCR can be slow; 60 s is generous
+      maxBodyLength: 20 * 1024 * 1024,
+    }
+  );
+  return response.data;
+}
+
 /* ════════════════════════════
    API: Upload & Parse PDF
    ════════════════════════════ */
@@ -157,26 +176,43 @@ app.post('/api/upload-statement', upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
     console.log('\n📄 Parsing PDF:', req.file.originalname);
-    const pdfData = await pdfParse(req.file.buffer);
-    const rawText = pdfData.text;
-    console.log('📝 Text extracted, length:', rawText.length, 'chars');
 
-    let parsed;
+    let parsed = null;
 
-    // ── Fast-path: dedicated Revolut parser (instant, no API cost) ──
-    if (isRevolutStatement(rawText)) {
-      console.log('🏦 Revolut statement detected — using dedicated parser');
-      parsed = parseRevolut(rawText);
-      console.log(`✅ Parsed ${parsed.transactions.length} transactions`);
-    } else {
-      // ── Fallback: Claude tool_use for unknown bank formats ──
-      console.log('🤖 Unknown format — sending to Claude for extraction...');
-      parsed = await extractWithClaude(rawText);
+    // ── Stage 1: Try Python parser-service (handles OCR + multi-bank) ──
+    try {
+      console.log('🐍 Trying Python parser-service…');
+      parsed = await parseWithPythonService(req.file.buffer, req.file.originalname);
+      if (parsed && parsed.transactions && parsed.transactions.length > 0) {
+        console.log(`✅ Python service: ${parsed.transactions.length} transactions via ${parsed.source}`);
+      } else {
+        console.log('⚠️  Python service returned 0 transactions — falling back');
+        parsed = null;
+      }
+    } catch (pyErr) {
+      console.warn(`⚠️  Python parser-service unavailable (${pyErr.code || pyErr.message}) — using JS fallback`);
+      parsed = null;
     }
 
-    if (parsed.transactions.length === 0) {
-      console.warn('⚠️ 0 transactions found. PDF text sample:');
-      console.warn(rawText.substring(0, 600));
+    // ── Stage 2: JS fallback (Revolut fast-path + Claude) ──
+    if (!parsed) {
+      const pdfData = await pdfParse(req.file.buffer);
+      const rawText = pdfData.text;
+      console.log('📝 JS text extracted, length:', rawText.length, 'chars');
+
+      if (isRevolutStatement(rawText)) {
+        console.log('🏦 Revolut statement detected — using JS parser');
+        parsed = parseRevolut(rawText);
+        console.log(`✅ JS Revolut parsed ${parsed.transactions.length} transactions`);
+      } else {
+        console.log('🤖 Unknown format — sending to Claude for extraction...');
+        parsed = await extractWithClaude(rawText);
+      }
+
+      if (parsed.transactions.length === 0) {
+        console.warn('⚠️ 0 transactions found. PDF text sample:');
+        console.warn((await pdfParse(req.file.buffer)).text.substring(0, 600));
+      }
     }
 
     res.json({ success: true, data: parsed });

@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  parser-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finquest-parser
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      - PYTHONUNBUFFERED=1
+    tmpfs:
+      - /tmp          # OCR writes temp files here; ephemeral is fine
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/api/parser/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
