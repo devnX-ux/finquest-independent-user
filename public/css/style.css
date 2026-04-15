@@ -842,6 +842,36 @@ html, body {
   pointer-events: auto;
 }
 
+/* ── Skip Story Button ── */
+.skip-story-btn {
+  position: absolute;
+  top: 30px;
+  right: 30px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #bbb;
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skip-story-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+.skip-story-btn span {
+  font-size: 14px;
+}
+
 /* ── Brand Card ── */
 .story-brand-card {
   position: absolute;
@@ -942,3 +972,224 @@ html, body {
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* ════════════════════════════════════════════
+   CINEMATIC DASHBOARD (STORY)
+   ════════════════════════════════════════════ */
+
+.story-grid-scene {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  padding: 40px;
+  background-image: 
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: fade-in 1s ease both;
+  pointer-events: none;
+}
+
+.story-grid-scene * {
+  pointer-events: auto;
+}
+
+.story-scene-header {
+  text-align: center;
+  margin-top: 40px;
+  margin-bottom: 50px;
+}
+.story-scene-title {
+  font-size: 42px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -1px;
+}
+.story-scene-title span {
+  color: #f0a060;
+}
+.story-scene-sub {
+  font-size: 15px;
+  color: #888;
+  margin-top: 10px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.story-scene-body {
+  display: flex;
+  width: 100%;
+  max-width: 1200px;
+  height: calc(100% - 150px);
+  gap: 40px;
+}
+
+.scene-left-col {
+  flex: 1;
+  position: relative;
+}
+
+.scene-right-col {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Pill Motion Cards ── */
+.pill-motion-card {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 40px;
+  padding: 8px 16px 8px 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: pop-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.3s ease;
+}
+.pill-motion-card[data-theme="dark"] {
+  background: rgba(20, 20, 20, 0.95);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #fff;
+}
+.pill-motion-card:hover {
+  transform: translateY(-3px) scale(1.02);
+}
+
+.pill-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #fff;
+  background: var(--brand-bg, #333);
+}
+
+.pill-content {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.pill-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111;
+}
+.pill-motion-card[data-theme="dark"] .pill-name {
+  color: #fff;
+}
+.pill-sub {
+  font-size: 10px;
+  color: #888;
+}
+
+.pill-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111;
+  margin-left: 5px;
+}
+.pill-motion-card[data-theme="dark"] .pill-amount {
+  color: #fff;
+}
+
+/* ── Glass Data Panels ── */
+.glass-data-panel {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  color: #111;
+  animation: slide-left 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.panel-header {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  color: #111;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+.panel-row:last-child {
+  border-bottom: none;
+}
+.p-row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.p-row-icon {
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  background: rgba(0,0,0,0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.p-row-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+.p-row-amount {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111;
+}
+
+.panel-split {
+  display: flex;
+  gap: 15px;
+  margin-top: 15px;
+}
+.panel-half {
+  flex: 1;
+  background: rgba(0,0,0,0.03);
+  padding: 15px;
+  border-radius: 12px;
+}
+.half-label {
+  font-size: 11px;
+  color: #666;
+  text-transform: uppercase;
+  font-weight: 600;
+  display: flex; align-items: center; gap: 5px;
+  margin-bottom: 8px;
+}
+.half-val {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f0a060;
+}
+.half-sub {
+  font-size: 11px;
+  color: #888;
+  margin-top: 4px;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes slide-left {
+  0% { transform: translateX(30px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+

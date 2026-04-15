@@ -64,7 +64,33 @@ async function runAgentFlow(agentId, data) {
   if (layer) {
     layer.style.display = 'flex';
     layer.style.opacity = '1';
-    layer.innerHTML = '<div id="storyVisuals" class="story-visual-container"></div>';
+    if (!document.getElementById('skipStoryBtn')) {
+      layer.innerHTML = `
+        <button id="skipStoryBtn" class="skip-story-btn">Skip to Action <span>&rarr;</span></button>
+        <div id="storyVisuals" class="story-grid-scene">
+          <div class="story-scene-header">
+            <div class="story-scene-title">Your financial behavior, <span>revealed.</span></div>
+            <div class="story-scene-sub" id="storySceneSub">Every transaction you made is now visible as patterns.</div>
+          </div>
+          <div class="story-scene-body">
+            <div class="scene-left-col" id="pillConstellation"></div>
+            <div class="scene-right-col" id="dataPanels"></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('skipStoryBtn').addEventListener('click', () => {
+        StoryQueue.length = 0;
+        isStoryPlaying = false;
+        layer.style.display = 'none';
+        if (window.audioPlayer) {
+          window.audioPlayer.pause();
+          window.audioPlayer.src = '';
+        }
+        if (typeof window.runAnalysis === 'function') {
+          window.runAnalysis(window.transactionData);
+        }
+      });
+    }
   }
 
   // Break the insight into meaningful segments/sentences
@@ -82,13 +108,17 @@ async function runAgentFlow(agentId, data) {
     let payload = null;
 
     try {
-      if (agentId === 'spending-analyst' && isFirst) {
-        action = 'SHOW_PIE';
+      if (agentId === 'spending-analyst') {
+        if (isFirst) action = 'SHOW_SUMMARY_PANEL';
+        else action = 'SCATTER_PILLS';
       } else if (agentId === 'reality-check-analyst') {
-        const foundBrand = Object.keys(brandStyles).find(b => text.toLowerCase().includes(b.toLowerCase()));
-        if (foundBrand) {
-          action = 'SHOW_BRAND_CARD';
-          payload = { brand: foundBrand };
+        if (isFirst) action = 'SHOW_CLUSTERS_PANEL';
+        else {
+          const foundBrand = Object.keys(brandStyles).find(b => text.toLowerCase().includes(b.toLowerCase()));
+          if (foundBrand) {
+            action = 'SHOW_BRAND_CARD';
+            payload = { brand: foundBrand };
+          }
         }
       } else if (agentId === 'economist' && isFirst) {
         action = 'SHOW_PROJECTION';
@@ -102,9 +132,8 @@ async function runAgentFlow(agentId, data) {
       console.error('❌ Story step failed:', err);
     }
     
-    // 3. Pause for readability/sync (1.5s - 2.5s based on text length)
-    const delay = Math.max(2000, text.length * 50);
-    await new Promise(r => setTimeout(r, delay));
+    // 3. Small pause for a natural breath between sentences
+    await new Promise(r => setTimeout(r, 400));
   }
 
   // Final Transition: If this was the strategist, trigger the full dashboard
@@ -128,14 +157,14 @@ async function executeStoryStep(text, action, payload, agentId) {
     window.typeNarration(text);
   }
 
-  // Play TTS for this specific segment
-  if (window.speakSentence) {
-    await window.speakSentence(agentId, text);
-  }
-
-  // Trigger Visual Action
+  // 1. Trigger Visual Action immediately so it appears WHILE speaking
   if (action) {
     triggerVisualAction(action, payload);
+  }
+
+  // 2. Play TTS for this specific segment and wait for it to finish
+  if (window.speakSentence) {
+    await window.speakSentence(agentId, text);
   }
 }
 
@@ -147,19 +176,36 @@ function triggerVisualAction(action, payload) {
   console.log(`✨ Visual Trigger: ${action}`, payload);
 
   switch (action) {
+    case 'SHOW_SUMMARY_PANEL':
+      if (window.renderSummaryPanel) window.renderSummaryPanel();
+      break;
+      
+    case 'SCATTER_PILLS':
+      if (window.scatterPillCards) window.scatterPillCards();
+      break;
+      
+    case 'SHOW_CLUSTERS_PANEL':
+      if (window.renderClustersPanel) window.renderClustersPanel();
+      break;
+      
     case 'SHOW_PIE':
+      container.innerHTML = '';
       if (window.renderStoryPie) window.renderStoryPie(container);
       break;
       
     case 'SHOW_BRAND_CARD':
-      createBrandCard(container, payload.brand);
+      createBrandCard(payload.brand);
       break;
       
     case 'SHOW_PROJECTION':
+      container.innerHTML = '';
+      document.getElementById('pillConstellation').innerHTML = ''; // Clear constellation for projection
+      document.getElementById('dataPanels').innerHTML = ''; // Clear side panels
       if (window.renderStoryProjection) window.renderStoryProjection(container);
       break;
       
     case 'SHOW_ACTION_CARDS':
+      container.innerHTML = '';
       showActionCards(container);
       break;
   }
@@ -168,31 +214,104 @@ function triggerVisualAction(action, payload) {
 /**
  * Creates and animates a BrandCard.
  */
-function createBrandCard(container, brandName) {
-  const style = brandStyles[brandName] || { color: "#444", emoji: brandName[0] };
-  
-  // Find data for this brand if possible (from the agent's data array)
+function createBrandCard(brandName) {
+  const container = document.getElementById('pillConstellation');
+  if (!container) return;
+
+  const style = brandStyles[brandName] || { color: "#333", emoji: brandName[0] };
   const brandData = FinquestState.storyData.data?.find(d => d.toLowerCase().includes(brandName.toLowerCase())) || brandName;
+  const amountMatch = brandData.match(/€[\d.,]+/);
+  const amountStr = amountMatch ? amountMatch[0] : '€??';
 
   const card = document.createElement('div');
-  card.className = 'story-brand-card';
-  card.style.setProperty('--brand-color', style.color);
+  card.className = 'pill-motion-card';
+  // If color is very dark, apply dark theme
+  const isDark = style.color !== '#fff' && style.color !== '#f9f9f9';
+  if (isDark) card.setAttribute('data-theme', 'dark');
   
-  // Random placement for "organic" feel
-  card.style.left = (20 + Math.random() * 50) + '%';
-  card.style.top = (20 + Math.random() * 50) + '%';
+  card.style.setProperty('--brand-bg', style.color);
+  
+  // Constellation scattering logic
+  card.style.left = (10 + Math.random() * 70) + '%';
+  card.style.top = (10 + Math.random() * 70) + '%';
 
   card.innerHTML = `
-    <div class="brand-icon">${style.emoji}</div>
-    <div class="brand-info">
-      <div class="brand-name">${brandName}</div>
-      <div class="brand-amount">${brandData.split('—')[1] || '€??'}</div>
-      <div class="brand-visits">Recurring pattern detected</div>
+    <div class="pill-icon">${style.emoji}</div>
+    <div class="pill-content">
+      <div class="pill-name">${brandName}</div>
+      <div class="pill-sub">Recent transaction</div>
     </div>
+    <div class="pill-amount">${amountStr}</div>
   `;
   
   container.appendChild(card);
 }
+
+// ── Dashboard Data Components ──
+
+window.renderSummaryPanel = function() {
+  const container = document.getElementById('dataPanels');
+  if (!container || !window.DATA) return;
+
+  // Render Spending Summary based on core categories
+  let cats = window.DATA.categories.filter(c => c.name !== 'Other' && c.name !== 'Transfers').slice(0, 3);
+  if (cats.length === 0) cats = window.DATA.categories.slice(0, 3);
+  
+  const panel = document.createElement('div');
+  panel.className = 'glass-data-panel';
+  panel.innerHTML = `
+    <div class="panel-header">Spending Summary</div>
+    <div class="panel-list">
+      ${cats.map(c => `
+        <div class="panel-row">
+          <div class="p-row-left">
+            <div class="p-row-icon" style="color: ${c.color}">${c.name[0]}</div>
+            <div class="p-row-text">${c.name}</div>
+          </div>
+          <div class="p-row-amount">€${c.amount}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  container.appendChild(panel);
+};
+
+window.scatterPillCards = function() {
+  // Scatter 2-3 generic top merchants
+  if (!window.DATA || !window.DATA.eyeOpeners) return;
+  const genericBrands = ['Bolt', 'Uber Eats', 'Netflix', 'Spotify', 'Wolt'];
+  const brand = genericBrands[Math.floor(Math.random() * genericBrands.length)];
+  createBrandCard(brand);
+};
+
+window.renderClustersPanel = function() {
+  const container = document.getElementById('dataPanels');
+  if (!container || !window.DATA) return;
+
+  // Use raw stats from analysis
+  const monthlyLeakage = window.DATA.redirectablePerMonth || 150;
+  const safeSpend = Math.round((window.DATA.totalSpent / 3) - monthlyLeakage); // rough guess for visual
+
+  const panel = document.createElement('div');
+  panel.className = 'glass-data-panel';
+  panel.style.animationDelay = '0.2s';
+  panel.innerHTML = `
+    <div class="panel-header">Behavioral Clusters</div>
+    <div class="panel-split">
+      <div class="panel-half">
+        <div class="half-label"><span style="color:#50c878">✓</span> Comfort Zone</div>
+        <div class="half-val" style="color:#111">€${safeSpend} <span style="font-size:12px;color:#888;font-weight:500;">/month</span></div>
+        <div class="half-sub">Sustained behavior</div>
+      </div>
+      <div class="panel-half">
+        <div class="half-label"><span style="color:#e8694a">⚡</span> Impulse Zone</div>
+        <div class="half-val">€${monthlyLeakage} <span style="font-size:12px;color:#888;font-weight:500;">/month</span></div>
+        <div class="half-sub">Discretionary drift</div>
+      </div>
+    </div>
+  `;
+  container.appendChild(panel);
+};
 
 function showActionCards(container) {
   const data = FinquestState.storyData.data || [];

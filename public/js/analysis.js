@@ -153,7 +153,12 @@ function showContent() {
   const content = document.getElementById('analysisContent');
   content.classList.remove('hidden');
 
-  renderEyeOpeners();
+  /* Update Dash Period Title */
+  const periodEl = document.getElementById('dashPeriod');
+  if (DATA.periodStart && DATA.periodEnd && periodEl) {
+     periodEl.textContent = `${DATA.periodStart} – ${DATA.periodEnd} · Statement Data`;
+  }
+
   renderStats();
   renderLeakage();
   renderSummary();
@@ -181,26 +186,6 @@ function closeAnalysis() {
   document.getElementById('analysisContent').classList.add('hidden');
   document.getElementById('loadBarFill').style.width = '0';
   document.querySelectorAll('.load-step').forEach(s => s.classList.remove('active'));
-}
-
-
-/* ── Eye-Openers ── */
-function renderEyeOpeners() {
-  const grid = document.getElementById('eyeGrid');
-  grid.innerHTML = '';
-  DATA.eyeOpeners.forEach((item, i) => {
-    const card = document.createElement('div');
-    card.className = 'eye-card';
-    card.style.setProperty('--card-color', item.color);
-    card.style.animationDelay = (i * 0.11) + 's';
-    card.innerHTML = `
-      <div class="eye-emoji">${item.emoji}</div>
-      <div>
-        <div class="eye-title">${item.title}</div>
-        <div class="eye-text">${item.body}</div>
-      </div>`;
-    grid.appendChild(card);
-  });
 }
 
 
@@ -558,7 +543,8 @@ window.renderStoryPie = function(container) {
     return;
   }
 
-  const cats = DATA.categories.slice(0, 5); // Just top 5 for story
+  let cats = DATA.categories.filter(c => c.name !== 'Other' && c.name !== 'Transfers').slice(0, 5);
+  if (cats.length === 0) cats = DATA.categories.slice(0, 5); // Fallback if everything is other
   const ctx = document.getElementById('storyPieCanvas').getContext('2d');
   
   new Chart(ctx, {

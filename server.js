@@ -328,7 +328,7 @@ async function runMultiAgentPipeline(ws, transactionData) {
         system: AGENT_PROMPTS[agentId],
         messages: [{
           role: 'user',
-          content: `${agentContext}\n\nReturn EXACTLY one JSON object. No conversational text.`
+          content: `${agentContext}\n\nIMPORTANT: For the 'insight', evaluate any numbers, but ALWAYS write large numerical values using spoken English words (e.g., 'thirty thousand euros' or 'seventy-five percent') rather than digits, so the Voice TTS reads them properly and smoothly. Return EXACTLY one JSON object. No conversational text.`
         }]
       });
 
