@@ -25,30 +25,39 @@ window.runAnalystFlow = async function() {
     width: 100%;
     height: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 76px 1fr;
+    grid-template-columns: 245px 1fr 260px;
     gap: 0;
     box-sizing: border-box;
     overflow: hidden;
-    align-items: start;
   `;
 
   canvas.innerHTML = `
+    <div id="analyst-cards" style="
+      grid-column: 1 / -1;
+      display: flex; gap: 8px; align-items: stretch;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      box-sizing: border-box; overflow: hidden;
+    "></div>
     <div id="analyst-left" style="
-      height: 100%; overflow-y: auto; padding: 16px 14px;
-      display: flex; flex-direction: column; gap: 12px;
+      overflow: hidden; padding: 10px 14px;
       border-right: 1px solid rgba(255,255,255,0.06);
       box-sizing: border-box;
     "></div>
     <div id="analyst-center" style="
-      height: 100%; overflow-y: auto; padding: 16px 14px;
-      display: flex; flex-direction: column; gap: 14px;
+      overflow: hidden; padding: 10px 14px;
       border-right: 1px solid rgba(255,255,255,0.06);
       box-sizing: border-box;
-    "></div>
+      display: flex; flex-direction: column; gap: 8px;
+    ">
+      <div id="analyst-chart" style="flex: 0 0 46%;"></div>
+      <div id="analyst-leakage" style="flex: 1; overflow: hidden;"></div>
+    </div>
     <div id="analyst-insights" style="
-      height: 100%; overflow-y: auto; padding: 16px 14px;
-      display: flex; flex-direction: column; gap: 12px;
+      overflow: hidden; padding: 10px 14px;
       box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 5px;
     "></div>
   `;
 
@@ -146,7 +155,9 @@ async function executeStep(step) {
         break;
 
       case "card":
-        if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-left", step.payload.index, step.payload);
+        if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-cards", step.payload.index, step.payload);
+        const lastCard = document.getElementById("analyst-cards")?.lastChild;
+        if (lastCard) { lastCard.style.flex = '1'; lastCard.style.minWidth = '0'; lastCard.style.padding = '7px 10px'; }
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
@@ -158,7 +169,7 @@ async function executeStep(step) {
         break;
 
       case "chart":
-        if (window.renderCategoryChart) window.renderCategoryChart("analyst-center", step.payload);
+        if (window.renderCategoryChart) window.renderCategoryChart("analyst-chart", step.payload);
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
@@ -186,7 +197,7 @@ async function executeStep(step) {
         break;
 
       case "leakage_table":
-        if (window.renderLeakageFVTable) await window.renderLeakageFVTable("analyst-center", step.payload);
+        if (window.renderLeakageFVTable) await window.renderLeakageFVTable("analyst-leakage", step.payload);
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
@@ -199,6 +210,8 @@ async function executeStep(step) {
 
       case "insight":
         if (window.renderInsightCard) window.renderInsightCard("analyst-insights", step.payload);
+        const lastIns = document.getElementById("analyst-insights")?.lastChild;
+        if (lastIns) { lastIns.style.padding = '7px 10px'; lastIns.style.marginBottom = '0'; }
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
