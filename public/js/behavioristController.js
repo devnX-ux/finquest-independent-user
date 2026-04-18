@@ -1,4 +1,6 @@
 window.runBehavioristFlow = async function() {
+  if (window.activateAgent) window.activateAgent(3);
+
   const data = window.DEMO_PAYLOAD.behaviorist;
   const script = buildBehavioristScript();
   for (const step of script) {

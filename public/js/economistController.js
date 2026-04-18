@@ -1,4 +1,6 @@
 window.runEconomistFlow = async function() {
+  if (window.activateAgent) window.activateAgent(1);
+
   const layer = document.getElementById('storyLayer');
   if (!layer) return;
 

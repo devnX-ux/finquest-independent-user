@@ -59,6 +59,7 @@ async function processStoryQueue() {
    ══════════════════════════════ */
 window.initStoryCanvas = function(rawData) {
   const layer = document.getElementById('storyLayer');
+  console.log('initStoryCanvas fired, layer:', layer);
   if (!layer) return;
   canvasReady = true;
 

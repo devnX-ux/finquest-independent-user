@@ -151,6 +151,12 @@ async function activateAgent(idx, manualClick = false, visualOnly = false) {
 
   const nameEl = document.getElementById('narrName');
   nameEl.textContent = agent.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+  updateNarrAvatar(agent);
+
+  if (!visualOnly) {
+    typeNarration("Thinking...");
+  }
 }
 
 /* ── Progress Ring ── */
@@ -158,23 +164,22 @@ window.updateProgressRing = function(value) {
   const ring = document.getElementById('progress-fill');
   const valEl = document.getElementById('progress-val');
   const labelEl = document.getElementById('progress-label');
-  
+
   if (!ring || !valEl) return;
-  
-  // CountUp animation
+
   let start = parseInt(valEl.innerText) || 0;
   const duration = 800;
   const startTime = performance.now();
-  
+
   const animate = (currentTime) => {
     const elapsed = currentTime - startTime;
     const progress = Math.min(elapsed / duration, 1);
     const easeProgress = 1 - Math.pow(1 - progress, 3);
     const currentVal = Math.floor(start + (value - start) * easeProgress);
-    
+
     valEl.innerText = currentVal;
     ring.style.setProperty('--progress', currentVal);
-    
+
     if (progress < 1) {
       requestAnimationFrame(animate);
     } else {
@@ -186,16 +191,6 @@ window.updateProgressRing = function(value) {
   };
   requestAnimationFrame(animate);
 };
-
-  updateNarrAvatar(agent);
-
-  if (!visualOnly) {
-    typeNarration("Thinking...");
-    // Pipeline will handle the actual data push
-  }
-
-  // manual click — no dashboard to scroll
-}
 
 async function speakSentence(agentId, text) {
   try {
@@ -352,18 +347,32 @@ async function handleFileUpload(file) {
           socket = null;
         }
 
+        console.log('1. Demo payload received');
+
         // Initialize the visual canvas
         if (window.initStoryCanvas) {
           window.initStoryCanvas(json.data.analyst);
         }
 
+        console.log('2. initStoryCanvas called');
         await new Promise(resolve => setTimeout(resolve, 500));
 
         // Run controllers in sequence — each awaits the previous
+        console.log('3. Starting runAnalystFlow');
         if (window.runAnalystFlow)     await window.runAnalystFlow();
+        window.updateProgressRing && window.updateProgressRing(18);
+
+        console.log('4. Analyst done, starting Economist');
         if (window.runEconomistFlow)   await window.runEconomistFlow();
+        window.updateProgressRing && window.updateProgressRing(52);
+
+        console.log('5. Economist done, starting Strategist');
         if (window.runStrategistFlow)  await window.runStrategistFlow();
+        window.updateProgressRing && window.updateProgressRing(81);
+
+        console.log('6. Strategist done, starting Behaviorist');
         if (window.runBehavioristFlow) await window.runBehavioristFlow();
+        window.updateProgressRing && window.updateProgressRing(100);
 
         return;
       }

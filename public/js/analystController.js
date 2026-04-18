@@ -3,6 +3,9 @@
    ════════════════════════════════════════════════ */
 
 window.runAnalystFlow = async function() {
+  console.log('runAnalystFlow started, DEMO_PAYLOAD:', window.DEMO_PAYLOAD?.analyst?.totalIncome);
+  if (window.activateAgent) window.activateAgent(0);
+
   const analystData = window.DEMO_PAYLOAD.analyst;
 
   // 1. Setup the UI layout directly in the main story layer
