@@ -15,6 +15,14 @@ const livereload        = require('livereload');
 const connectLivereload = require('connect-livereload');
 const { parseRevolut, isRevolutStatement } = require('./parsers/revolut');
 const { RealtimeSession } = require('./realtime-proxy');
+const crypto            = require('crypto');
+
+// Load Demo Config Best-Effort
+let demoConfig = { goldenHash: null, enabled: false };
+try {
+  demoConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'demo-mode.json'), 'utf8'));
+} catch (e) {}
+const demoPayload = require('./config/demo-payload');
 
 const app    = express();
 const PORT   = Number(process.env.PORT) || 7777;
@@ -68,86 +76,106 @@ const EL_KEY = process.env.ELEVENLABS_API_KEY;
 const AGENT_VOICES = {
   'spending-analyst': {
     voiceId: 'IKne3meq5aSn9XLyUdCD',   // Charlie – casual, upbeat Australian male
-    settings: { stability: 0.28, similarity_boost: 0.80, style: 0.62, use_speaker_boost: true }
+    settings: { stability: 0.4, similarity_boost: 0.8, style: 0.7, use_speaker_boost: true }
   },
   'reality-check-analyst': {
     voiceId: 'bIHbv24MWmeRgasZH58o',   // Will – warm, conversational British male
-    settings: { stability: 0.32, similarity_boost: 0.78, style: 0.58, use_speaker_boost: true }
+    settings: { stability: 0.4, similarity_boost: 0.8, style: 0.7, use_speaker_boost: true }
   },
   'economist': {
     voiceId: 'TX3LPaxmHKxFdv7VOQHJ',  // Liam – energetic, social/upbeat
-    settings: { stability: 0.22, similarity_boost: 0.82, style: 0.72, use_speaker_boost: true }
+    settings: { stability: 0.4, similarity_boost: 0.8, style: 0.7, use_speaker_boost: true }
   },
   'strategist': {
     voiceId: 'XrExE9yKIg1WjnnlVkGX',   // Matilda – warm, caring American female
-    settings: { stability: 0.30, similarity_boost: 0.80, style: 0.65, use_speaker_boost: true }
+    settings: { stability: 0.4, similarity_boost: 0.8, style: 0.7, use_speaker_boost: true }
   }
 };
 
 /* ── Agent system prompts ── */
 const AGENT_PROMPTS = {
-  'spending-analyst': `You are the Spending Analyst. Observational, sharp, data-driven.
+  'spending-analyst': `You are the Spending Analyst. Your job is to script a brutal, guided financial reveal.
 Output MUST be a single JSON object. DO NOT include any text outside the JSON.
 
 JSON Schema:
 {
-  "headline": "Short, punchy summary of total spend",
-  "insight": "Deeper analysis of patterns (Max 60 words)",
-  "data": ["Top 3 category strings with amounts"],
-  "impact": "The 'shock' stat about their current trajectory",
-  "cta": "One sentence teaser for the next phase"
+  "intro": "Brutal opening statement about their trajectory (Max 40 words)",
+  "topCategories": [
+    { "name": "Category Name", "amount": 0, "percentage": 0 },
+    { "name": "Category Name", "amount": 0, "percentage": 0 },
+    { "name": "Category Name", "amount": 0, "percentage": 0 },
+    { "name": "Category Name", "amount": 0, "percentage": 0 }
+  ],
+  "insights": [
+    { "title": "...", "description": "..." },
+    { "title": "...", "description": "..." },
+    { "title": "...", "description": "..." },
+    { "title": "...", "description": "..." },
+    { "title": "...", "description": "..." },
+    { 
+      "title": "Your Real Cost to Save", 
+      "description": "Explain that the state returns 20% via tax rebate, making the net cost much lower per day.",
+      "stat": "€XX/month",
+      "subtext": "State returns €X via tax rebate — your net cost is €X/day",
+      "highlight": true
+    }
+  ],
+  "leakageTableNarration": "Every euro leaking out of your account isn't just gone — it's the pension you won't have..."
 }
 
 RULES:
 - NO conversational filler.
-- NO bullet points in fields (use the array for data).
-- Use raw numbers from the context.`,
-
-  'reality-check-analyst': `You are the Reality Check Analyst. Brutally honest, blunt, no sugarcoating.
-Output MUST be a single JSON object. DO NOT include any text outside the JSON.
-
-JSON Schema:
-{
-  "headline": "The biggest red flag identified",
-  "insight": "Brutal breakdown of wasteful habits (Max 60 words)",
-  "data": ["List of specific leaky transactions or categories"],
-  "impact": "Statement on money leaving without active decisions",
-  "cta": "One sentence on why this must stop"
-}
-
-RULES:
-- Focus on inefficiencies.
-- Use sharp, direct language.`,
+- Data MUST come from parsed transactions/context.
+- The 6th insight MUST be the 'Tax Relief Reveal' using the provided tax math.
+- In 'leakageTableNarration', use the provided Total Leakage and Total Future Value in words.
+- All numbers > 10 in descriptions and narrations MUST be spelled out (phonetics).`,
 
   'economist': `You are the Economist. Logical, insightful, explains unit economics.
 Output MUST be a single JSON object. DO NOT include any text outside the JSON.
 
 JSON Schema:
 {
-  "headline": "The efficiency rating or unit cost metric",
-  "insight": "Analysis of proportional value vs cost (Max 60 words)",
-  "data": ["Calculated costs per day/use"],
-  "impact": "The opportunity cost if this continues for 10+ years",
-  "cta": "One sentence on the logical necessity for change"
+  "intro": "A blunt reality check about their opportunity cost (Max 40 words)",
+  "dailyCost": 0,
+  "monthlyWaste": 0,
+  "yearlyWaste": 0,
+  "projection": {
+    "rate": 7,
+    "years": 10,
+    "futureValue": 0
+  },
+  "comparisonText": "Thorough explanation of how their daily habits destroy their 10-year wealth, focusing on compounding interest. (Max 80 words)"
 }
 
 RULES:
-- Use terms like 'daily burn' or 'yield loss'.`,
+- Extract numbers from context. "rate" should usually be 7. "years" is 10.`,
 
-  'strategist': `You are the Strategist. Action-oriented, practical, and structured.
+  'strategist': `You are the Coach. Fast, actionable, and conversion-focused.
 Output MUST be a single JSON object. DO NOT include any text outside the JSON.
 
 JSON Schema:
 {
-  "headline": "The 30-day target goal",
-  "insight": "High-level strategy for redirection (Max 60 words)",
-  "data": ["3-5 specific, numbered actionable steps"],
-  "impact": "The projected future value if they start today",
-  "cta": "Final powerful closing statement"
+  "intro": "A fast, immediate opening telling them they don't need to overthink this.",
+  "options": [
+    {
+      "name": "e.g., Indexo",
+      "description": "Short description",
+      "type": "Index Fund Pension",
+      "highlight": "Low fees"
+    },
+    {
+      "name": "e.g., Swedbank",
+      "description": "Short description",
+      "type": "Bank Plan",
+      "highlight": "Trusted"
+    }
+  ],
+  "cta": "If you want, I can help you set this up right now. Just select one below."
 }
 
 RULES:
-- Steps must be practical and immediate.`
+- Provide exactly 3 or 4 real-world options (Indexo, Swedbank, SEB, Luminor or similar depending on context).
+- Keep all text extremely concise. Max 10 seconds of speech total.`
 };
 
 /* ── Python parser-service integration (non-blocking fallback) ── */
@@ -174,6 +202,19 @@ async function parseWithPythonService(fileBuffer, filename) {
 app.post('/api/upload-statement', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+
+    console.log('\n📄 Force Demo Mode Enabled. Bypassing all parsing.');
+
+    // ── UNCONDITIONAL DEMO MODE ──
+    const DEMO_MODE = true;
+    if (DEMO_MODE) {
+      await new Promise(resolve => setTimeout(resolve, 1800));
+      return res.json({
+        success: true,
+        demoMode: true,
+        data: demoPayload
+      });
+    }
 
     console.log('\n📄 Parsing PDF:', req.file.originalname);
 
@@ -294,29 +335,30 @@ function getAgentContext(agentId, s, previousOutputs = {}) {
     .join('\n\n');
 
   if (agentId === 'spending-analyst') {
-    const top3 = s.topMerchants.slice(0, 3).map(m => `• ${m.name}: €${m.monthly.toFixed(0)}/month`).join('\n');
-    const topCat = s.categories[0];
-    return `TOTAL SPENT: €${s.totalWaste + (s.categories.filter(c => !WASTE_CATS.has(c.rawName)).reduce((a,b)=>a+b.amount, 0))}
-MONTHLY DISCRETIONARY: €${s.monthlyWaste}
-TOP CATEGORY: ${topCat?.name || 'Food Delivery'} — €${topCat ? Math.round(topCat.monthly) : 0}/month
-TOP MERCHANTS:
-${top3}
-Statement covers ${s.months} month(s).`;
+    const top4 = s.categories.slice(0, 4).map(c => `• ${c.name}: €${Math.round(c.amount)} (${Math.round((c.amount / s.totalSpent)*100)}%)`).join('\n');
+    
+    // Task 1 & 2 Data
+    const taxInfo = `TAX RELIEF DATA:
+- Suggested Monthly Contribution: €${s.taxEffect.monthlyContribution}/mo
+- State Tax Rebate (Latvia): €${s.taxEffect.taxRebate}/mo
+- Your Net Monthly Cost: €${s.taxEffect.netCost}
+- Your Net Daily Cost: €${s.taxEffect.netCostPerDay}/day`;
+
+    return `TOTAL SPENT: €${s.totalSpent}
+NET SAVINGS: €${s.potentialSavings}
+TOP CATEGORIES:
+${top4}
+CASH FLOW: ${JSON.stringify(s.cashFlow)}
+LEAKAGE TOTAL: €${s.monthlyWaste}/mo
+LEAKAGE FUTURE VALUE (43yr @ 7%): €${s.totalLeakageFV.toLocaleString()}
+
+${taxInfo}
+
+LEAKAGE ITEMS FOR TABLE:
+${s.leakageFV.map(l => `- ${l.name}: €${l.monthly}/mo -> €${l.fv.toLocaleString()} FV`).join('\n')}
+
+Based on this, find 5 eye-opening contradictions AND the mandatory 6th Tax Relief Reveal card.`;
   }
-
-  if (agentId === 'reality-check-analyst') {
-    const subscriptions = s.categories.find(c => c.rawName === 'SUBSCRIPTIONS');
-    const impulse = s.categories.find(c => c.rawName === 'SHOPPING');
-    return `PREVIOUS CONTEXT:
-${previousText}
-
-RED FLAGS:
-- Discretionary Leakage: €${s.monthlyWaste}/month
-- Subscriptions: €${subscriptions ? Math.round(subscriptions.monthly) : 0}/month
-- Impulse Shopping: €${impulse ? Math.round(impulse.monthly) : 0}/month
-- Leakage Ratio: ${Math.round((s.monthlyWaste / (s.totalIncome / s.months)) * 100)}% of income.`;
-  }
-
   if (agentId === 'economist') {
     const dailyWaste = s.monthlyWaste / 30;
     return `PREVIOUS CONTEXT:
@@ -344,7 +386,6 @@ async function runMultiAgentPipeline(ws, transactionData) {
   const s = calcSummary(transactionData);
   const pipelineSequence = [
     'spending-analyst',
-    'reality-check-analyst',
     'economist',
     'strategist'
   ];
@@ -529,10 +570,37 @@ function calcSummary(data) {
     merchantMap[key].amount += +t.amount || 0;
     merchantMap[key].count++;
   });
-  const topMerchants = Object.entries(merchantMap)
-    .map(([name, d]) => ({ name, amount: d.amount, count: d.count, monthly: d.amount / months }))
+  const leakageItems = Object.entries(merchantMap)
+    .map(([name, d]) => ({ 
+      name, 
+      amount: d.amount, 
+      count: d.count, 
+      monthly: Math.round(d.amount / months) 
+    }))
     .sort((a, b) => b.amount - a.amount)
-    .slice(0, 5);
+    .slice(0, 6);
+
+  // Task 2: Individual Leakage FV (43 years @ 7%)
+  const r_fv = 0.07 / 12;
+  const n_fv = 43 * 12;
+  const leakageFV = leakageItems.map(item => {
+    const fv = item.monthly * ((Math.pow(1 + r_fv, n_fv) - 1) / r_fv);
+    return { ...item, fv: Math.round(fv / 100) * 100 };
+  });
+  const totalLeakageFV = leakageFV.reduce((sum, item) => sum + item.fv, 0);
+
+  // Task 1: Tax Relief Calculations
+  const monthlyContribution = Math.round(monthlyWaste * 0.57);
+  const taxRebate = Math.round(monthlyContribution * 0.20);
+  const netCost = monthlyContribution - taxRebate;
+  const netCostPerDay = +(netCost / 30).toFixed(2);
+
+  const taxEffect = {
+    monthlyContribution,
+    taxRebate,
+    netCost,
+    netCostPerDay
+  };
 
   // Savings potential = 50% of monthly waste (realistic cut)
   const potentialSavings = monthlyWaste * 0.5;
@@ -553,7 +621,10 @@ function calcSummary(data) {
     monthlyWaste:     Math.round(monthlyWaste),
     months,
     categories,
-    topMerchants,
+    topMerchants: leakageItems,
+    leakageFV,
+    totalLeakageFV,
+    taxEffect,
     potentialSavings: Math.round(potentialSavings),
     futureValue:      Math.round(futureValue),
     totalContributed: Math.round(totalContributed),
@@ -583,6 +654,11 @@ function setupRealtimeWS(wss) {
   const sessions = new Map();
 
   wss.on('connection', (ws) => {
+    if (demoConfig.enabled === true) {
+      ws.close();
+      console.log('🎭 Demo mode — WebSocket connection rejected');
+      return;
+    }
     const sid = Date.now().toString();
     console.log(`🔌 WS connected: ${sid}`);
     let session = null;

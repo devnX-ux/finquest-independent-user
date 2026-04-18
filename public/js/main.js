@@ -6,35 +6,31 @@
 const AGENTS = [
   {
     id:    'spending-analyst',
-    name:  'SPENDING ANALYST',
-    role:  'Data Breakdown',
+    name:  'Spending Analyst',
+    role:  'Data Forensics',
     color: '#e8694a',
-    icon:  'scan-search',
-    lottie: 'https://lottie.host/511d132a-315a-43a1-9faa-72a6ff5e4812/LBeTBk6Pit.lottie'
-  },
-  {
-    id:    'reality-check-analyst',
-    name:  'REALITY CHECK',
-    role:  'Brutal Honesty',
-    color: '#9b59b6',
-    icon:  'trending-up',
-    lottie: 'https://lottie.host/5e0df0d4-bcf3-44ec-baf3-67bf01a7d24e/5PxLh9i1Vs.lottie'
+    img:   '/agent pic/Analyst.jpeg'
   },
   {
     id:    'economist',
-    name:  'ECONOMIST',
+    name:  'Economist',
     role:  'Unit Economics',
     color: '#4a9eff',
-    icon:  'zap',
-    lottie: 'https://lottie.host/b2ec8a10-249f-4717-ae89-85a2a1eeb062/0jIDBa2Q9T.lottie'
+    img:   '/agent pic/economist.jpeg'
   },
   {
     id:    'strategist',
-    name:  'COACH',
-    role:  'Improvement Plan',
+    name:  'Strategist',
+    role:  'Action Planning',
     color: '#50c878',
-    icon:  'target',
-    lottie: 'https://lottie.host/5d3de642-311b-4a40-919f-c2e00d48b355/KXfBYr2DOf.lottie'
+    img:   '/agent pic/coach.jpeg'
+  },
+  {
+    id:    'behaviorist',
+    name:  'Behaviorist',
+    role:  'Pattern Analysis',
+    color: '#ff4a9e',
+    img:   '/agent pic/behaviorist.jpeg'
   }
 ];
 
@@ -48,8 +44,13 @@ let transactionData  = null;
 let currentAgentData = null;
 let audioPlayer      = new Audio();
 let socket           = null;
+window._wsEnabled     = false;
 
 function initSocket() {
+  if (!window._wsEnabled || window.DEMO_MODE === true) {
+    if (window.DEMO_MODE === true) console.log('🎭 Demo mode — WebSocket/OpenAI disabled');
+    return;
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   socket = new WebSocket(`${protocol}//${window.location.host}/realtime`);
   
@@ -61,15 +62,13 @@ function initSocket() {
     }
     
     if (msg.type === 'agent.output') {
-      if (window.queueAgentFlow) {
-        window.queueAgentFlow(msg.agentId, msg.payload);
-      } else {
-        updateAgentWithData(msg.agentId, msg.payload);
+      if (window.queueAgentPayload) {
+        window.queueAgentPayload(msg.agentId, msg.payload);
       }
     }
     
     if (msg.type === 'pipeline.complete') {
-      console.log('✅ Pipeline finished. Waiting for story to conclude...');
+      console.log('✅ Pipeline finished.');
     }
     
     if (msg.type === 'error') {
@@ -93,32 +92,28 @@ function buildAgentCards() {
 
   AGENTS.forEach((agent, i) => {
     const card = document.createElement('div');
-    card.className = 'agent-card' + (i === 0 ? ' active' : '');
+    card.className = 'agent-card inactive';
     card.id = 'agentCard-' + agent.id;
-    card.style.setProperty('--agent-color', agent.color);
+    card.setAttribute('data-agent', agent.id);
 
     card.innerHTML = `
-      <div class="ac-portrait">
-        <dotlottie-player src="${agent.lottie}" autoplay loop id="lottie-${agent.id}" style="width:100%;height:100%;display:block;"></dotlottie-player>
+      <div class="agent-card__comet-border"></div>
+      <div class="agent-card__inner">
+        <div class="agent-avatar-wrap">
+          <img src="${agent.img}" alt="${agent.name}" class="agent-avatar" />
+          <span class="agent-status-dot"></span>
+        </div>
+        <div class="agent-info">
+          <span class="agent-name">${agent.name}</span>
+          <span class="agent-role">${agent.role}</span>
+          <span class="agent-status-label">Waiting</span>
+        </div>
       </div>
-      <div class="ac-overlay">
-        <div class="ac-name-row">
-          <i data-lucide="${agent.icon}" class="ac-role-icon" style="width:12px;height:12px;stroke-width:2.2"></i>
-          <span class="ac-agent-name">${agent.name}</span>
-          ${i === 0 ? '<div class="ac-waves"><span></span><span></span><span></span></div>' : ''}
-        </div>
-        <div class="ac-status ${i === 0 ? 'speaking' : 'waiting'}" id="acStatus-${agent.id}">
-          <div class="ac-status-dot"></div>
-          <span>${i === 0 ? 'Speaking' : 'Waiting'}</span>
-        </div>
-      </div>`;
+    `;
 
     card.addEventListener('click', () => activateAgent(i, true));
     container.appendChild(card);
   });
-
-  // Render Lucide icons injected via data-lucide
-  lucide.createIcons();
 }
 
 
@@ -131,25 +126,23 @@ async function activateAgent(idx, manualClick = false, visualOnly = false) {
 
   AGENTS.forEach((a, i) => {
     const card = document.getElementById('agentCard-' + a.id);
-    const status = document.getElementById('acStatus-' + a.id);
-    const nameRow = card.querySelector('.ac-name-row');
+    const label = card.querySelector('.agent-status-label');
 
     if (i === idx) {
+      // Current active agent
+      card.classList.remove('inactive', 'done');
       card.classList.add('active');
-      status.className = 'ac-status speaking';
-      status.innerHTML = '<div class="ac-status-dot"></div><span>Speaking</span>';
-      if (!nameRow.querySelector('.ac-waves')) {
-        const waves = document.createElement('div');
-        waves.className = 'ac-waves';
-        waves.innerHTML = '<span></span><span></span><span></span>';
-        nameRow.appendChild(waves);
-      }
+      label.textContent = 'Speaking';
+    } else if (i < idx) {
+      // Past agents
+      card.classList.remove('active', 'inactive');
+      card.classList.add('done');
+      label.textContent = 'Done';
     } else {
-      card.classList.remove('active');
-      status.className = 'ac-status waiting';
-      status.innerHTML = '<div class="ac-status-dot"></div><span>Waiting</span>';
-      const waves = nameRow.querySelector('.ac-waves');
-      if (waves) waves.remove();
+      // Future agents
+      card.classList.remove('active', 'done');
+      card.classList.add('inactive');
+      label.textContent = 'Waiting';
     }
   });
 
@@ -158,6 +151,41 @@ async function activateAgent(idx, manualClick = false, visualOnly = false) {
 
   const nameEl = document.getElementById('narrName');
   nameEl.textContent = agent.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+/* ── Progress Ring ── */
+window.updateProgressRing = function(value) {
+  const ring = document.getElementById('progress-fill');
+  const valEl = document.getElementById('progress-val');
+  const labelEl = document.getElementById('progress-label');
+  
+  if (!ring || !valEl) return;
+  
+  // CountUp animation
+  let start = parseInt(valEl.innerText) || 0;
+  const duration = 800;
+  const startTime = performance.now();
+  
+  const animate = (currentTime) => {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const easeProgress = 1 - Math.pow(1 - progress, 3);
+    const currentVal = Math.floor(start + (value - start) * easeProgress);
+    
+    valEl.innerText = currentVal;
+    ring.style.setProperty('--progress', currentVal);
+    
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      if (value >= 100) {
+        document.getElementById('progress-container').classList.add('complete');
+        labelEl.innerText = 'Ready to act';
+      }
+    }
+  };
+  requestAnimationFrame(animate);
+};
 
   updateNarrAvatar(agent);
 
@@ -171,6 +199,28 @@ async function activateAgent(idx, manualClick = false, visualOnly = false) {
 
 async function speakSentence(agentId, text) {
   try {
+    if (window.DEMO_MODE === true) {
+      const filename = text.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 30) + '.mp3';
+      const demoUrl = `/audio/demo/${agentId}/${filename}`;
+      
+      try {
+        const audioExists = await fetch(demoUrl, { method: 'HEAD' }).then(r => r.ok);
+        if (audioExists) {
+          audioPlayer.src = demoUrl;
+          audioPlayer.playbackRate = 1.25;
+          return new Promise((resolve) => {
+            audioPlayer.onended = resolve;
+            audioPlayer.onerror = resolve; // fallback to live would be better here but head check caught it
+            if (window.typeNarration) window.typeNarration(text);
+            audioPlayer.play().catch(resolve);
+          });
+        }
+      } catch (e) {
+        console.warn('Demo audio pre-check failed, falling back to live TTS');
+      }
+      // Fall through to live TTS if demo file doesn't exist
+    }
+
     const ttsResp = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -179,10 +229,12 @@ async function speakSentence(agentId, text) {
     const ttsJson = await ttsResp.json();
     if (ttsJson.success) {
       audioPlayer.src = ttsJson.audioUrl;
+      audioPlayer.playbackRate = 1.25;
       // return a promise that resolves when audio ends
       return new Promise((resolve) => {
         audioPlayer.onended = resolve;
         audioPlayer.onerror = resolve;
+        if (window.typeNarration) window.typeNarration(text);
         audioPlayer.play();
       });
     }
@@ -205,7 +257,8 @@ async function updateAgentWithData(agentId, data) {
 /* ── Narration bar avatar ── */
 function updateNarrAvatar(agent) {
   const wrap = document.getElementById('narrAvatar');
-  wrap.innerHTML = `<dotlottie-player src="${agent.lottie}" autoplay loop style="width:100%;height:100%;display:block;border-radius:50%;overflow:hidden;"></dotlottie-player>`;
+  if (!wrap) return;
+  wrap.innerHTML = `<img src="${agent.img}" alt="${agent.name}" style="width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;object-position:center 15%;">`;
 }
 
 
@@ -286,6 +339,35 @@ async function handleFileUpload(file) {
     
     const json = await resp.json();
     if (json.success) {
+      if (json.demoMode === true) {
+        window.DEMO_MODE = true;
+        window.DEMO_PAYLOAD = json.data;
+
+        console.log('✨ Demo mode — starting controller sequence');
+
+        // Ensure WebSocket/OpenAI never starts
+        if (socket) {
+          socket.onclose = null; // Prevent auto-reconnect
+          socket.close();
+          socket = null;
+        }
+
+        // Initialize the visual canvas
+        if (window.initStoryCanvas) {
+          window.initStoryCanvas(json.data.analyst);
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        // Run controllers in sequence — each awaits the previous
+        if (window.runAnalystFlow)     await window.runAnalystFlow();
+        if (window.runEconomistFlow)   await window.runEconomistFlow();
+        if (window.runStrategistFlow)  await window.runStrategistFlow();
+        if (window.runBehavioristFlow) await window.runBehavioristFlow();
+
+        return;
+      }
+      window._wsEnabled = true;
       transactionData = json.data;
       window.transactionData = transactionData;
       console.log('✅ Data loaded:', transactionData);

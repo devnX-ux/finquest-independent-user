@@ -165,7 +165,7 @@ class PdfPlumberParser(BaseParser):
                     continue
 
                 description = cells[desc_col].strip() if desc_col is not None else ""
-                is_credit   = "+" in raw_amount
+                is_credit   = "+" in raw_amount or "CR" in raw_amount.upper() or (desc_col is not None and "SALARY" in cells[desc_col].upper())
 
                 transactions.append({
                     "date":        date_str,
@@ -214,7 +214,8 @@ class PdfPlumberParser(BaseParser):
             if amount == 0:
                 continue
 
-            is_credit = amount > 0
+            raw_amt_str = str(amounts[-1])
+            is_credit = "+" in raw_amt_str or "CR" in line.upper()
             description = re.sub(r"\d", "", line).strip()[:120]
 
             transactions.append({

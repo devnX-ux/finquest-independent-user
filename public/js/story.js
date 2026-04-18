@@ -102,6 +102,34 @@ window.initStoryCanvas = function(rawData) {
 async function runAgentFlow(agentId, data) {
   if (!canvasReady) window.initStoryCanvas(window.transactionData);
 
+  if (agentId === 'spending-analyst') {
+    if (window.runAnalystFlow) {
+      await window.runAnalystFlow(data);
+      return;
+    }
+  }
+
+  if (agentId === 'economist') {
+    if (window.runEconomistFlow) {
+      await window.runEconomistFlow(data);
+      return;
+    }
+  }
+
+  if (agentId === 'strategist') {
+    if (window.runStrategistFlow) {
+      await window.runStrategistFlow(data);
+      return;
+    }
+  }
+
+  if (agentId === 'behaviorist') {
+    if (window.runBehavioristFlow) {
+      await window.runBehavioristFlow(data);
+      return;
+    }
+  }
+
   const segments = data.insight
     .split(/(?<=[.!?])\s+(?=[A-Z])/)
     .filter(s => s.trim());
@@ -158,27 +186,6 @@ function triggerAgentVisual(agentId, data) {
       });
 
       setTimeout(() => showSummaryPanel(D), 700);
-      break;
-    }
-
-    /* ─── REALITY CHECK ─── */
-    case 'reality-check-analyst': {
-      const months = D.cashFlow.length || 1;
-      const monthlyIncome = D.totalIncome / months;
-      const leakPct = monthlyIncome > 0
-        ? Math.round((D.redirectablePerMonth / monthlyIncome) * 100)
-        : 0;
-
-      setTypography({
-        headline: `<span class="hl-warn">€${D.redirectablePerMonth.toLocaleString()}</span>/month is leaking`,
-        stat:     leakPct > 0
-          ? `<span class="hl-warn">${leakPct}%</span> of income on discretionary spend`
-          : 'A significant slice goes to discretionary spend',
-        sub:      data.impact || '',
-      });
-
-      highlightWasteBubbles();
-      setTimeout(() => showClustersPanel(D), 600);
       break;
     }
 

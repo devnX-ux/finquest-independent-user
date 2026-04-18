@@ -148,12 +148,44 @@
       </div>
     </div><!-- /.agent-panel -->
 
+  <!-- ── PROGRESS RING ── -->
+  <div class="progress-container" id="progress-container">
+    <div class="progress-ring" id="progress-fill" style="--progress: 0">
+      <div class="progress-inner">
+        <span id="progress-val">0</span>
+      </div>
+    </div>
+    <div class="progress-label" id="progress-label">Pension Score</div>
+  </div>
+
   </div><!-- /.main-wrapper -->
 
+  <script src="js/components/StatsGrid.js"></script>
+  <script src="js/components/TopSpendCard.js"></script>
+  <script src="js/components/CategoryChart.js"></script>
+  <script src="js/components/InsightCard.js"></script>
+  
+  <!-- Economist UX Scripts -->
+  <script src="js/components/DailyCost.js"></script>
+  <script src="js/components/MoneyFlow.js"></script>
+  <script src="js/components/ProjectionGraph.js"></script>
+  <script src="js/components/FutureValueDisplay.js"></script>
+  
+  <!-- Coach UX Scripts -->
+  <script src="js/components/Coach/ProviderGrid.js"></script>
+  
+  <script src="js/analystController.js"></script>
+  <script src="js/economistController.js"></script>
+  <script src="js/strategistController.js"></script>
+  <script src="js/behavioristController.js"></script>
+  <script src="js/engine.js"></script>
+
+  
   <script src="js/analysis.js"></script>
   <script src="js/story.js"></script>
   <script src="js/main.js"></script>
   <script src="js/agents.js"></script>
+
   <script src="js/realtime-client.js"></script>
   <script src="js/conversation-ui.js"></script>
 </body>

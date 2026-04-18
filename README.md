@@ -5,11 +5,10 @@ Finquest AI is a premium, multi-agent financial analysis system designed to help
 ## 🚀 Key Features
 
 ### 🧠 Multi-Agent Analysis (Interactive Flow)
-The system employs a strict 4-agent sequence to break down your finances:
+The system employs a strict 3-agent sequence to break down your finances:
 1. **Spending Analyst**: Provides a sharp, data-driven breakdown of your total spend and top categories.
-2. **Reality Check Analyst**: Brutally honest feedback on wasteful spending, "ghost" subscriptions, and financial "red flags."
-3. **Economist**: Translates your habits into unit economics (cost-per-day) and explains opportunity costs.
-4. **Strategist**: Delivers a structured, 3-5 step improvement plan tailored to your specific numbers.
+2. **Economist**: Translates your habits into unit economics (cost-per-day) and explains opportunity costs.
+3. **Strategist (Coach)**: Delivers a structured, 3-5 step improvement plan tailored to your specific numbers.
 
 ### 🎙️ Narrated Experience
 * **Voice Synthesis**: Every agent response is voiced in real-time using **ElevenLabs TTS** integration.

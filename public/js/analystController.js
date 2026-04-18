@@ -1,0 +1,313 @@
+/* ════════════════════════════════════════════════
+   ANALYST CONTROLLER (STEP-BY-STEP ENGINE)
+   ════════════════════════════════════════════════ */
+
+window.runAnalystFlow = async function() {
+  const analystData = window.DEMO_PAYLOAD.analyst;
+
+  // 1. Setup the UI layout directly in the main story layer
+  const layer = document.getElementById('storyLayer');
+  if (layer) {
+    layer.style.display = 'flex';
+    layer.style.opacity = '1';
+    layer.innerHTML = `
+      <div id="storyVisuals" style="width:100%; height:100%;">
+        <div id="analystLayout">
+          <div class="analyst-col" id="analyst-left"></div>
+          <div class="analyst-col" id="analyst-center"></div>
+          <div class="analyst-col" id="analyst-insights"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 2. Build Script
+  const script = buildAnalystScript();
+
+  // 3. Execute Steps Sequentially
+  for (const step of script) {
+    await executeStep(step);
+  }
+
+  // 4. Signal Completion to main app (to continue queue if needed)
+  if (window.advanceNarration) {
+    // If the old system wants to know we're done
+  }
+};
+
+function buildAnalystScript() {
+  const data = window.DEMO_PAYLOAD.analyst;
+
+  const script = [];
+  
+  // Intro point
+  script.push({ type: "intro", text: data.intro || "Let's look at your recent behavior." });
+
+  // Add the 4 top cards sequentially
+  if (data.topCategories && data.topCategories.length > 0) {
+    data.topCategories.forEach((cat, index) => {
+      if (cat.name) {
+        script.push({ 
+          type: "card", 
+          payload: { ...cat, index },
+          text: index === 0 ? \`You are spending over \${cat.amount} euros a month on \${cat.name}\` : undefined
+        });
+      }
+    });
+  }
+
+  // Show the chart
+  if (data.topCategories && data.topCategories.length > 0) {
+    script.push({ 
+      type: "chart", 
+      payload: data.topCategories,
+      text: "This is exactly where your money is actually going. It's not where you think." 
+    });
+  }
+
+  // Task: Heatmap
+  if (data.emotionalHeatmap) {
+    script.push({
+      type: "heatmap",
+      payload: data.emotionalHeatmap,
+      delay: 600
+    });
+    script.push({
+      type: "heatmap_narration",
+      text: data.heatmapNarration,
+    });
+  }
+
+  // Reveal Eye Openers sequentially
+  if (data.insights && data.insights.length > 0) {
+    data.insights.forEach((insight, index) => {
+      if (insight.title) {
+        script.push({
+          type: "insight",
+          payload: insight,
+          text: index === 0 ? "You need to see this clearly. " + insight.description : insight.description
+        });
+      }
+    });
+  }
+
+  return script;
+}
+
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function executeStep(step) {
+  switch (step.type) {
+    case "intro":
+      if (window.typeNarration) window.typeNarration(step.text);
+      if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      await wait(500);
+      break;
+
+    case "card":
+      if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-left", step.payload.index, step.payload);
+      if (step.text) {
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      }
+      await wait(800);
+      break;
+
+    case "chart":
+      if (window.renderCategoryChart) window.renderCategoryChart("analyst-center", step.payload);
+      if (step.text) {
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      }
+      await wait(600); // 600ms per task requirement
+      break;
+
+    case "heatmap":
+      if (window.renderHeatmap) await window.renderHeatmap("analyst-left", step.payload);
+      await wait(400); // Wait after grid finishes before next step
+      break;
+
+    case "heatmap_narration":
+      if (step.text) {
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      }
+      await wait(1200);
+      break;
+
+    case "leakage_table":
+      if (window.renderLeakageFVTable) await window.renderLeakageFVTable("analyst-center", step.payload);
+      if (step.text) {
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      }
+      await wait(1200);
+      break;
+
+    case "insight":
+      if (window.renderInsightCard) window.renderInsightCard("analyst-insights", step.payload);
+      if (step.text) {
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
+      }
+      await wait(step.delay || 1000);
+      break;
+  }
+}
+
+window.renderLeakageFVTable = async function(containerId, leakageData) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'leakage-fv-table-wrap';
+  
+  let rowsHtml = '';
+  let totalMonthly = 0;
+  let totalFV = 0;
+
+  leakageData.forEach((item, i) => {
+    totalMonthly += item.monthly;
+    totalFV += item.fv;
+    rowsHtml += `
+      <tr class="leakage-row" id="lrow-${i}">
+        <td data-label="LEAK SOURCE">${item.name}</td>
+        <td data-label="€/MONTH">€${item.monthly}</td>
+        <td data-label="PENSION VALUE @ 65" class="fv-col">€${item.fv.toLocaleString()}</td>
+      </tr>
+    `;
+  });
+
+  rowsHtml += `
+    <tr class="sum-row leakage-row" id="lrow-sum">
+      <td data-label="LEAK SOURCE">TOTAL REDIRECTABLE</td>
+      <td data-label="€/MONTH">€${totalMonthly}</td>
+      <td data-label="PENSION VALUE @ 65" class="fv-col">€${totalFV.toLocaleString()}</td>
+    </tr>
+  `;
+
+  wrap.innerHTML = `
+    <table class="leakage-fv-table">
+      <thead>
+        <tr>
+          <th>LEAK SOURCE</th>
+          <th>€/MONTH</th>
+          <th>PENSION VALUE @ 65</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  container.appendChild(wrap);
+
+  // Staggered animation
+  for (let i = 0; i <= leakageData.length; i++) {
+    const id = i === leakageData.length ? 'sum' : i;
+    const row = document.getElementById(`lrow-${id}`);
+    if (row) {
+      await wait(300);
+      row.classList.add('animate');
+    }
+  }
+};
+
+window.renderHeatmap = async function(containerId, data) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'heatmap-container';
+  wrapper.innerHTML = `
+    <div class="heatmap-label">Emotional Spend Timeline — March 2026</div>
+    <div class="heatmap-grid" id="heatmapGrid">
+      <div class="heatmap-header-day">Mon</div>
+      <div class="heatmap-header-day">Tue</div>
+      <div class="heatmap-header-day">Wed</div>
+      <div class="heatmap-header-day">Thu</div>
+      <div class="heatmap-header-day">Fri</div>
+      <div class="heatmap-header-day">Sat</div>
+      <div class="heatmap-header-day">Sun</div>
+    </div>
+    <div class="heatmap-stat-strip" id="heatmapStats">
+      <div class="heatmap-stat">
+        <div class="label">WEEKDAY AVG</div>
+        <div class="value" id="val-weekday">€0</div>
+        <div class="sublabel" style="color:#666">CONTROLLED</div>
+      </div>
+      <div class="heatmap-stat">
+        <div class="label">WEEKEND AVG</div>
+        <div class="value" id="val-weekend">€0</div>
+        <div class="sublabel" style="color:var(--heatmap-peak)">← RISK WINDOW</div>
+      </div>
+    </div>
+  `;
+
+  container.appendChild(wrapper);
+  const grid = document.getElementById('heatmapGrid');
+
+  // March 2026 starts on Sunday (Day 1 is Sunday)
+  // Mon Tue Wed Thu Fri Sat Sun
+  //                          1
+  //  2   3   4   5   6   7   8
+  // ...
+  const startPadding = 6; // 6 empty cells (Mon-Sat)
+  for(let i=0; i<startPadding; i++) {
+    const pad = document.createElement('div');
+    grid.appendChild(pad);
+  }
+
+  const getColor = (amt) => {
+    if (amt <= 15) return 'var(--heatmap-low)';
+    if (amt <= 25) return 'var(--heatmap-mild)';
+    if (amt <= 40) return 'var(--heatmap-medium)';
+    if (amt <= 55) return 'var(--heatmap-high)';
+    return 'var(--heatmap-peak)';
+  };
+
+  // Render cells
+  const cells = [];
+  data.dailySpend.forEach((amt, i) => {
+    const day = i + 1;
+    const isRisk = data.highRiskDays.includes(day);
+    const cell = document.createElement('div');
+    cell.className = 'heatmap-cell' + (isRisk ? ' risk-day' : '');
+    cell.style.background = getColor(amt);
+    cell.innerHTML = `<span>${day}</span>`;
+    grid.appendChild(cell);
+    cells.push(cell);
+  });
+
+  // Animate cells
+  for (const cell of cells) {
+    await wait(30);
+    cell.classList.add('visible');
+  }
+
+  await wait(400);
+
+  // Reveal stats
+  const stats = document.getElementById('heatmapStats');
+  stats.classList.add('visible');
+
+  // CountUp logic (simplified)
+  const animateValue = (id, target) => {
+    let current = 0;
+    const el = document.getElementById(id);
+    const interval = setInterval(() => {
+      if (current >= target) {
+        el.innerText = `€${target}`;
+        clearInterval(interval);
+      } else {
+        current += Math.ceil(target / 10);
+        el.innerText = `€${current}`;
+      }
+    }, 40);
+  };
+
+  animateValue('val-weekday', data.avgWeekdaySpend);
+  animateValue('val-weekend', data.avgWeekendSpend);
+};
+

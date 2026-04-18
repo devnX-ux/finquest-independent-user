@@ -4,7 +4,7 @@
    typewriter playback for each agent in sequence.
    ════════════════════════════════════════════════════ */
 
-const AGENT_ORDER = ['analyst', 'economist', 'projector', 'coach'];
+const AGENT_ORDER = ['spending-analyst', 'economist', 'strategist', 'behaviorist'];
 
 class SessionOrchestrator {
   constructor() {
@@ -58,21 +58,29 @@ class SessionOrchestrator {
 
     // ── Text ──
     if (!this.agentResponses[id]) {
-      this._setStatus(`${label} is analyzing…`);
-      try {
-        const res  = await fetch('/api/generate-agent-response', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agentId: id, transactionData: this.transactionData, previousContext })
-        });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error);
-        this.agentResponses[id] = json.response;
-        console.log(`✅ ${label} text ready`);
-      } catch (e) {
-        console.warn(`⚠️ ${label} text fallback:`, e.message);
-        this.agentResponses[id] = `Let me pass things along to my colleague now.`;
-      }
+        this._setStatus(`${label} is analyzing…`);
+        
+        if (window.DEMO_MODE === true && window.DEMO_PAYLOAD[id]) {
+          this.agentResponses[id] = window.DEMO_PAYLOAD[id].insight || window.DEMO_PAYLOAD[id].intro || window.DEMO_PAYLOAD[id].cta;
+          // For Analyst specifically, we may want something more
+          if (id === 'analyst') this.agentResponses[id] = window.DEMO_PAYLOAD.analyst.intro;
+          console.log(`✨ ${label} using demo text`);
+        } else {
+          try {
+            const res  = await fetch('/api/generate-agent-response', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ agentId: id, transactionData: this.transactionData, previousContext })
+            });
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error);
+            this.agentResponses[id] = json.response;
+            console.log(`✅ ${label} text ready`);
+          } catch (e) {
+            console.warn(`⚠️ ${label} text fallback:`, e.message);
+            this.agentResponses[id] = `Let me pass things along to my colleague now.`;
+          }
+        }
     }
 
     // ── Audio ──
@@ -80,19 +88,27 @@ class SessionOrchestrator {
     // Store a promise so _speakCurrent can await it
     this._audioReady[id] = (async () => {
       this._setStatus(`${label} is speaking…`);
-      try {
-        const res  = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, agentId: id })
-        });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error);
-        this.agentAudioUrls[id] = json.audioUrl;
-        console.log(`✅ ${label} audio ready`);
-      } catch (e) {
-        console.warn(`⚠️ ${label} audio unavailable:`, e.message);
-        this.agentAudioUrls[id] = null;
+      
+      if (window.DEMO_MODE === true) {
+         // Check if demo audio exists
+         const demoAudioUrl = `/audio/demo/${id}.mp3`;
+         this.agentAudioUrls[id] = demoAudioUrl;
+         console.log(`✨ ${label} using pre-cached demo audio`);
+      } else {
+        try {
+          const res  = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, agentId: id })
+          });
+          const json = await res.json();
+          if (!json.success) throw new Error(json.error);
+          this.agentAudioUrls[id] = json.audioUrl;
+          console.log(`✅ ${label} audio ready`);
+        } catch (e) {
+          console.warn(`⚠️ ${label} audio unavailable:`, e.message);
+          this.agentAudioUrls[id] = null;
+        }
       }
     })();
 
@@ -117,6 +133,19 @@ class SessionOrchestrator {
     }
 
     const id       = AGENT_ORDER[this.currentIdx];
+    this.state     = 'speaking';
+    
+    // Update Progress Ring
+    const progressMap = {
+      'spending-analyst': 0,
+      'economist': 18,
+      'strategist': 52,
+      'behaviorist': 81
+    };
+    if (window.updateProgressRing) {
+      window.updateProgressRing(progressMap[id] || 0);
+    }
+
     const agentDef = AGENTS.find(a => a.id === id);
 
     // If this agent's audio isn't ready yet (background prep still running),
@@ -179,6 +208,11 @@ class SessionOrchestrator {
     this.state = 'complete';
     this._setStatus('✨ Analysis complete — ready to take action?');
     document.getElementById('narrWaves').classList.add('paused');
+    
+    if (window.updateProgressRing) {
+      window.updateProgressRing(100);
+    }
+    
     console.log('🎉 Advisory session complete');
   }
 
@@ -308,6 +342,15 @@ function initUploadModal() {
         progress.classList.add('hidden');
 
         // Hand off to realtime conversation UI
+        if (json.data.isDemo) {
+          window.DEMO_MODE = true;
+          window.DEMO_PAYLOAD = json.data.demoPayload;
+          window.currentTransactionData = json.data;
+          console.log('⚡ DEMO MODE ACTIVE ⚡');
+        } else {
+          window.DEMO_MODE = false;
+        }
+
         window.conversationUI?.prepareSession(json.data);
       }, 700);
 
