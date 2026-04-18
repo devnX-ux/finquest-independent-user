@@ -85,10 +85,19 @@ function buildAnalystScript() {
 
   // Show the chart
   if (data.topCategories && data.topCategories.length > 0) {
-    script.push({ 
-      type: "chart", 
+    script.push({
+      type: "chart",
       payload: data.topCategories,
-      text: "This is exactly where your money is actually going. It's not where you think." 
+      text: "This is exactly where your money is actually going. It's not where you think."
+    });
+  }
+
+  // Leakage-to-FV table
+  if (data.leakageItems && data.leakageItems.length > 0) {
+    script.push({
+      type: "leakage_table",
+      payload: data.leakageItems,
+      text: data.leakageTableNarration
     });
   }
 
@@ -112,7 +121,8 @@ function buildAnalystScript() {
         script.push({
           type: "insight",
           payload: insight,
-          text: index === 0 ? "You need to see this clearly. " + insight.description : insight.description
+          text: index === 0 ? "You need to see this clearly. " + insight.description : insight.description,
+          delay: index === 4 ? 1900 : 1000
         });
       }
     });
