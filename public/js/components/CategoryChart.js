@@ -1,12 +1,26 @@
+const CATEGORY_COLORS = {
+  'Rent & Housing':    '#e74c3c',
+  'Food & Dining':     '#e8694a',
+  'Bars & Nightlife':  '#9b59b6',
+  'Transport & Rides': '#e67e22',
+  'Groceries':         '#4a9eff',
+  'Subscriptions':     '#3498db',
+  'Coffee Shops':      '#d4890a',
+  'Shopping':          '#8e44ad',
+  'Healthcare':        '#1abc9c',
+  'Other':             '#555',
+};
+
 window.renderCategoryChart = function(containerId, dataArray) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  container.innerHTML = '<canvas id="topSpendChart"></canvas>';
+  container.style.height = '100%';
+  container.innerHTML = '<canvas id="topSpendChart" style="width:100%;height:100%;"></canvas>';
   const ctx = document.getElementById('topSpendChart').getContext('2d');
 
-  // Colors: top 2 get bright highlight, rest get dimmed
-  const colors = dataArray.map((_, i) => i < 2 ? '#4a9eff' : 'rgba(255,255,255,0.2)');
+  const bgColors = dataArray.map(d => CATEGORY_COLORS[d.name] || '#4a9eff');
+  const borderColors = dataArray.map(d => (CATEGORY_COLORS[d.name] || '#4a9eff') + 'cc');
 
   new Chart(ctx, {
     type: 'bar',
@@ -14,16 +28,22 @@ window.renderCategoryChart = function(containerId, dataArray) {
       labels: dataArray.map(d => d.name),
       datasets: [{
         data: dataArray.map(d => d.amount),
-        backgroundColor: colors,
-        borderWidth: 0,
-        borderRadius: 4
+        backgroundColor: bgColors,
+        borderColor: borderColors,
+        borderWidth: 1,
+        borderRadius: 6,
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { display: false }
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` €${ctx.parsed.y}/mo (${dataArray[ctx.dataIndex].percentage}%)`
+          }
+        }
       },
       scales: {
         x: {

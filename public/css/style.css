@@ -605,6 +605,14 @@ html, body {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes fadeSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 .stat-label  { font-size: 9.5px; color: #444; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
 .stat-value  { font-size: 24px; font-weight: 900; color: #e0e0e0; letter-spacing: -.02em; line-height: 1; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
 .stat-card.stat-hl .stat-value { color: #e8694a; }

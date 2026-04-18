@@ -123,6 +123,9 @@ function buildAnalystScript() {
     });
   }
 
+  script.push({ type: "burn_rate_card" });
+  script.push({ type: "savings_gauge" });
+
   // Reveal Eye Openers sequentially
   if (data.insights && data.insights.length > 0) {
     data.insights.forEach((insight, index) => {
@@ -208,10 +211,18 @@ async function executeStep(step) {
         await wait(1200);
         break;
 
+      case "burn_rate_card":
+        renderBurnRateCard("analyst-left");
+        await wait(400);
+        break;
+
+      case "savings_gauge":
+        renderSavingsGauge("analyst-left");
+        await wait(400);
+        break;
+
       case "insight":
         if (window.renderInsightCard) window.renderInsightCard("analyst-insights", step.payload);
-        const lastIns = document.getElementById("analyst-insights")?.lastChild;
-        if (lastIns) { lastIns.style.padding = '7px 10px'; lastIns.style.marginBottom = '0'; }
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
@@ -251,10 +262,16 @@ window.renderLeakageFVTable = async function(containerId, leakageData) {
   });
 
   rowsHtml += `
-    <tr class="sum-row leakage-row" id="lrow-sum">
-      <td data-label="LEAK SOURCE">TOTAL REDIRECTABLE</td>
-      <td data-label="€/MONTH">€${totalMonthly}</td>
-      <td data-label="PENSION VALUE @ 65" class="fv-col">€${totalFV.toLocaleString()}</td>
+    <tr class="sum-row leakage-row" id="lrow-sum" style="
+      background: rgba(80,200,120,0.08);
+      border-top: 1px solid rgba(80,200,120,0.2);
+    ">
+      <td data-label="LEAK SOURCE" style="font-weight:800;color:#fff;">TOTAL REDIRECTABLE</td>
+      <td data-label="€/MONTH" style="font-weight:800;color:#fff;">€${totalMonthly}</td>
+      <td data-label="PENSION VALUE @ 65" class="fv-col" style="font-size:15px;font-weight:800;color:#50c878;">
+        €${totalFV.toLocaleString()}
+        <span style="font-size:9px;color:#50c878;background:rgba(80,200,120,0.15);padding:2px 6px;border-radius:4px;margin-left:4px;">NEAR MILLIONAIRE</span>
+      </td>
     </tr>
   `;
 
@@ -382,4 +399,97 @@ window.renderHeatmap = async function(containerId, data) {
   animateValue('val-weekday', data.avgWeekdaySpend);
   animateValue('val-weekend', data.avgWeekendSpend);
 };
+
+function renderBurnRateCard(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const card = document.createElement('div');
+  card.style.cssText = `
+    background: rgba(232,105,74,0.06);
+    border: 1px solid rgba(232,105,74,0.2);
+    border-radius: 12px;
+    padding: 14px;
+    flex-shrink: 0;
+    margin-top: 10px;
+  `;
+
+  card.innerHTML = `
+    <div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Daily Burn Rate</div>
+    <div style="display:flex;align-items:baseline;gap:4px;margin-bottom:10px;">
+      <span id="burnRateVal" style="font-size:28px;font-weight:900;color:#e8694a;">€0</span>
+      <span style="font-size:13px;color:rgba(255,255,255,0.3);">/day</span>
+    </div>
+    <div style="height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;">
+      <div id="burnBar" style="height:100%;width:0%;background:linear-gradient(90deg,#e8694a,#c0392b);border-radius:2px;transition:width 1.2s ease;"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:6px;">
+      <span style="font-size:10px;color:rgba(255,255,255,0.25);">€0</span>
+      <span style="font-size:10px;color:rgba(255,255,255,0.25);">€100/day ideal max</span>
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:rgba(255,255,255,0.4);line-height:1.5;">
+      Of which <span style="color:#e8694a;font-weight:600;">€11.90</span> is pure discretionary waste — redirectable today.
+    </div>
+  `;
+
+  container.appendChild(card);
+
+  setTimeout(() => {
+    let v = 0;
+    const target = 89.26;
+    const interval = setInterval(() => {
+      v = Math.min(v + 3.2, target);
+      const el = document.getElementById('burnRateVal');
+      if (el) el.textContent = '€' + v.toFixed(2);
+      const bar = document.getElementById('burnBar');
+      if (bar) bar.style.width = Math.min((v / 100) * 100, 100) + '%';
+      if (v >= target) clearInterval(interval);
+    }, 40);
+  }, 300);
+}
+
+function renderSavingsGauge(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const card = document.createElement('div');
+  card.style.cssText = `
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 14px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  `;
+
+  card.innerHTML = `
+    <div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;width:100%;">Savings Rate</div>
+    <svg viewBox="0 0 120 70" width="110" height="65">
+      <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M 10 60 A 50 50 0 0 1 10.01 60" fill="none" stroke="#c0392b" stroke-width="10" stroke-linecap="round" id="savingsArc"/>
+      <text x="60" y="55" text-anchor="middle" fill="#fff" font-size="18" font-weight="900" id="savingsPct">0%</text>
+    </svg>
+    <div style="width:100%;display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,0.25);margin-top:-4px;">
+      <span>0%</span>
+      <span style="color:#c0392b;font-weight:700;">CRITICAL</span>
+      <span>20%</span>
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.4);text-align:center;line-height:1.5;">
+      EU recommended: <span style="color:#50c878;">20%</span> &nbsp;|&nbsp; Marta's rate: <span style="color:#c0392b;font-weight:700;">0%</span>
+    </div>
+  `;
+
+  container.appendChild(card);
+
+  setTimeout(() => {
+    const arc = document.getElementById('savingsArc');
+    const lbl = document.getElementById('savingsPct');
+    if (arc) arc.setAttribute('d', 'M 10 60 A 50 50 0 0 1 10.5 59.8');
+    if (lbl) { lbl.style.fill = '#c0392b'; lbl.textContent = '0%'; }
+  }, 500);
+}
 
