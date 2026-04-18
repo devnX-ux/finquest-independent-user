@@ -22,10 +22,10 @@ window.runEconomistFlow = async function() {
   `;
 
   canvas.innerHTML = `
-    <div id="econ-poverty"  style="min-height:120px;"></div>
-    <div id="econ-tax"      style="min-height:120px;"></div>
-    <div id="econ-peers"    style="min-height:100px;"></div>
-    <div id="econ-latvija"  style="min-height:100px;"></div>
+    <div id="econ-poverty"  style="min-height:140px; flex-shrink:0; width:100%; box-sizing:border-box;"></div>
+    <div id="econ-tax"      style="min-height:140px; flex-shrink:0; width:100%; box-sizing:border-box;"></div>
+    <div id="econ-peers"    style="min-height:110px; flex-shrink:0; width:100%; box-sizing:border-box;"></div>
+    <div id="econ-latvija"  style="min-height:110px; flex-shrink:0; width:100%; box-sizing:border-box;"></div>
   `;
 
   const script = buildEconomistScript();

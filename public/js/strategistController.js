@@ -21,7 +21,7 @@ window.runStrategistFlow = async function() {
   `;
 
   canvas.innerHTML = `
-    <div id="strat-redirect" style="min-height:200px;"></div>
+    <div id="strat-redirect" style="min-height:240px; flex-shrink:0; width:100%; box-sizing:border-box;"></div>
   `;
 
   const script = buildStrategistScript();

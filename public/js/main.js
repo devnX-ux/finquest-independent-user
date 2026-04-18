@@ -345,11 +345,11 @@ async function handleFileUpload(file) {
           socket = null;
         }
 
-        // Hide upload UI and chat area — storyLayer takes over
+        // Fade out upload/thinking UI — do NOT hide .chat-area (storyLayer lives inside it)
         document.querySelectorAll(
           '#uploadZone, #dropZone, #uploadSection, #uploadArea, ' +
           '#landingScreen, #introScreen, .upload-zone, .drop-zone, ' +
-          '#chatThinking, #chatInput, .chat-area, #mainChat'
+          '#chatThinking, #chatInput, #mainChat'
         ).forEach(el => {
           el.style.transition = 'opacity 0.4s';
           el.style.opacity = '0';
@@ -362,6 +362,18 @@ async function handleFileUpload(file) {
         }
 
         await new Promise(resolve => setTimeout(resolve, 500));
+
+        // Safety net: ensure storyLayer is visible before controllers paint into it
+        const storyLayer = document.getElementById('storyLayer');
+        if (storyLayer) {
+          storyLayer.style.display = 'flex';
+          storyLayer.style.flexDirection = 'column';
+          storyLayer.style.position = 'fixed';
+          storyLayer.style.inset = '0';
+          storyLayer.style.zIndex = '50';
+          storyLayer.style.background = '#0a0a14';
+          storyLayer.style.overflow = 'hidden';
+        }
 
         console.log('[DEMO] 1. Payload set. Starting Analyst.');
         try {

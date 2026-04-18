@@ -17,19 +17,47 @@ window.runAnalystFlow = async function() {
   canvas.style.cssText = `
     width: 100%;
     height: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 0;
-    align-items: start;
-    padding: 24px;
-    box-sizing: border-box;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
   `;
 
   canvas.innerHTML = `
-    <div id="analyst-left"   style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
-    <div id="analyst-center" style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
-    <div id="analyst-right"  style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
+    <div style="
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    ">
+      <div id="analyst-left" style="
+        overflow-y: auto;
+        padding: 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        border-right: 1px solid rgba(255,255,255,0.06);
+        box-sizing: border-box;
+      "></div>
+      <div id="analyst-center" style="
+        overflow-y: auto;
+        padding: 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        border-right: 1px solid rgba(255,255,255,0.06);
+        box-sizing: border-box;
+      "></div>
+      <div id="analyst-right" style="
+        overflow-y: auto;
+        padding: 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-sizing: border-box;
+      "></div>
+    </div>
   `;
 
   const script = buildAnalystScript();
