@@ -25,7 +25,7 @@ window.runAnalystFlow = async function() {
     width: 100%;
     height: 100%;
     display: grid;
-    grid-template-rows: 76px 1fr;
+    grid-template-rows: 104px 1fr;
     grid-template-columns: 245px 1fr 260px;
     gap: 0;
     box-sizing: border-box;
@@ -36,14 +36,15 @@ window.runAnalystFlow = async function() {
     <div id="analyst-cards" style="
       grid-column: 1 / -1;
       display: flex; gap: 8px; align-items: stretch;
-      padding: 10px 14px;
+      padding: 8px 14px;
       border-bottom: 1px solid rgba(255,255,255,0.08);
       box-sizing: border-box; overflow: hidden;
     "></div>
     <div id="analyst-left" style="
-      overflow: hidden; padding: 10px 14px;
+      overflow: hidden; padding: 8px 12px;
       border-right: 1px solid rgba(255,255,255,0.06);
       box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 6px;
     "></div>
     <div id="analyst-center" style="
       overflow: hidden; padding: 10px 14px;
@@ -160,7 +161,7 @@ async function executeStep(step) {
       case "card":
         if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-cards", step.payload.index, step.payload);
         const lastCard = document.getElementById("analyst-cards")?.lastChild;
-        if (lastCard) { lastCard.style.flex = '1'; lastCard.style.minWidth = '0'; lastCard.style.padding = '7px 10px'; }
+        if (lastCard) { lastCard.style.flex = '1'; lastCard.style.minWidth = '0'; lastCard.style.padding = '10px 12px'; }
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {
@@ -409,15 +410,14 @@ function renderBurnRateCard(containerId) {
     background: rgba(232,105,74,0.06);
     border: 1px solid rgba(232,105,74,0.2);
     border-radius: 12px;
-    padding: 14px;
+    padding: 10px 12px;
     flex-shrink: 0;
-    margin-top: 10px;
   `;
 
   card.innerHTML = `
     <div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Daily Burn Rate</div>
     <div style="display:flex;align-items:baseline;gap:4px;margin-bottom:10px;">
-      <span id="burnRateVal" style="font-size:28px;font-weight:900;color:#e8694a;">€0</span>
+      <span id="burnRateVal" style="font-size:22px;font-weight:900;color:#e8694a;">€0</span>
       <span style="font-size:13px;color:rgba(255,255,255,0.3);">/day</span>
     </div>
     <div style="height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;">
@@ -457,18 +457,17 @@ function renderSavingsGauge(containerId) {
     background: rgba(255,255,255,0.03);
     border: 1px solid rgba(255,255,255,0.07);
     border-radius: 12px;
-    padding: 14px;
+    padding: 8px 12px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    margin-top: 8px;
+    gap: 4px;
   `;
 
   card.innerHTML = `
     <div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;width:100%;">Savings Rate</div>
-    <svg viewBox="0 0 120 70" width="110" height="65">
+    <svg viewBox="0 0 120 70" width="100" height="55">
       <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" stroke-linecap="round"/>
       <path d="M 10 60 A 50 50 0 0 1 10.01 60" fill="none" stroke="#c0392b" stroke-width="10" stroke-linecap="round" id="savingsArc"/>
       <text x="60" y="55" text-anchor="middle" fill="#fff" font-size="18" font-weight="900" id="savingsPct">0%</text>
