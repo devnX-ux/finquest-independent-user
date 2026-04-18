@@ -1,0 +1,5 @@
+<svg width="160" height="80" viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg">
+    <rect width="160" height="80" fill="#EBF04A" rx="8"/>
+    <text x="80" y="48" font-family="Outfit, Arial, sans-serif" font-size="28" font-weight="700" text-anchor="middle" letter-spacing="2" fill="black">INDEXO</text>
+    <path d="M125 25 L135 25 L135 35" stroke="black" stroke-width="3" fill="none"/>
+</svg>
