@@ -1,11 +1,17 @@
 window.runBehavioristFlow = async function() {
+  console.log('[BEHAVIORIST] Starting. DEMO_PAYLOAD exists:', !!window.DEMO_PAYLOAD?.behaviorist);
+
+  const data = window.DEMO_PAYLOAD?.behaviorist;
+  if (!data) { console.error('[BEHAVIORIST] No data'); return; }
+
   if (window.activateAgent) window.activateAgent(3);
 
-  const data = window.DEMO_PAYLOAD.behaviorist;
   const script = buildBehavioristScript();
   for (const step of script) {
     await executeBehavioristStep(step);
   }
+
+  console.log('[BEHAVIORIST] Complete');
 };
 
 function buildBehavioristScript() {
@@ -18,6 +24,7 @@ function buildBehavioristScript() {
 async function executeBehavioristStep(step) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
+  try {
   if (step.type === "takeover") {
     // 1. Fade Panels out
     const main = document.querySelector('.main-wrapper');
@@ -142,5 +149,8 @@ async function executeBehavioristStep(step) {
     
     await wait(800);
     document.getElementById('reframe-sub').style.opacity = '1';
+  }
+  } catch(e) {
+    console.error('[BEHAVIORIST] executeBehavioristStep crashed:', e);
   }
 }

@@ -338,40 +338,62 @@ async function handleFileUpload(file) {
         window.DEMO_MODE = true;
         window.DEMO_PAYLOAD = json.data;
 
-        console.log('✨ Demo mode — starting controller sequence');
-
         // Ensure WebSocket/OpenAI never starts
         if (socket) {
-          socket.onclose = null; // Prevent auto-reconnect
+          socket.onclose = null;
           socket.close();
           socket = null;
         }
 
-        console.log('1. Demo payload received');
+        // Hide upload UI and chat area — storyLayer takes over
+        document.querySelectorAll(
+          '#uploadZone, #dropZone, #uploadSection, #uploadArea, ' +
+          '#landingScreen, #introScreen, .upload-zone, .drop-zone, ' +
+          '#chatThinking, #chatInput, .chat-area, #mainChat'
+        ).forEach(el => {
+          el.style.transition = 'opacity 0.4s';
+          el.style.opacity = '0';
+          setTimeout(() => { el.style.display = 'none'; }, 400);
+        });
 
         // Initialize the visual canvas
         if (window.initStoryCanvas) {
           window.initStoryCanvas(json.data.analyst);
         }
 
-        console.log('2. initStoryCanvas called');
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Run controllers in sequence — each awaits the previous
-        console.log('3. Starting runAnalystFlow');
-        if (window.runAnalystFlow)     await window.runAnalystFlow();
+        console.log('[DEMO] 1. Payload set. Starting Analyst.');
+        try {
+          await window.runAnalystFlow();
+          console.log('[DEMO] 2. Analyst complete. Starting Economist.');
+        } catch(e) {
+          console.error('[DEMO] Analyst CRASHED:', e);
+        }
         window.updateProgressRing && window.updateProgressRing(18);
 
-        console.log('4. Analyst done, starting Economist');
-        if (window.runEconomistFlow)   await window.runEconomistFlow();
+        try {
+          await window.runEconomistFlow();
+          console.log('[DEMO] 3. Economist complete. Starting Strategist.');
+        } catch(e) {
+          console.error('[DEMO] Economist CRASHED:', e);
+        }
         window.updateProgressRing && window.updateProgressRing(52);
 
-        console.log('5. Economist done, starting Strategist');
-        if (window.runStrategistFlow)  await window.runStrategistFlow();
+        try {
+          await window.runStrategistFlow();
+          console.log('[DEMO] 4. Strategist complete. Starting Behaviorist.');
+        } catch(e) {
+          console.error('[DEMO] Strategist CRASHED:', e);
+        }
         window.updateProgressRing && window.updateProgressRing(81);
 
-        console.log('6. Strategist done, starting Behaviorist');
-        if (window.runBehavioristFlow) await window.runBehavioristFlow();
+        try {
+          await window.runBehavioristFlow();
+          console.log('[DEMO] 5. All agents complete.');
+        } catch(e) {
+          console.error('[DEMO] Behaviorist CRASHED:', e);
+        }
         window.updateProgressRing && window.updateProgressRing(100);
 
         return;

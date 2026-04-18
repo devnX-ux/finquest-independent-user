@@ -1,15 +1,35 @@
 window.runStrategistFlow = async function() {
+  console.log('[STRATEGIST] Starting. DEMO_PAYLOAD exists:', !!window.DEMO_PAYLOAD?.strategist);
+
+  const data = window.DEMO_PAYLOAD?.strategist;
+  if (!data) { console.error('[STRATEGIST] No data'); return; }
+
   if (window.activateAgent) window.activateAgent(2);
 
-  const layer = document.getElementById('storyLayer');
-  if (!layer) return;
+  const canvas = document.getElementById('agentCanvas');
+  if (!canvas) { console.error('[STRATEGIST] #agentCanvas not found'); return; }
 
-  const data = window.DEMO_PAYLOAD.strategist;
+  canvas.style.cssText = `
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 32px;
+    box-sizing: border-box;
+    overflow-y: auto;
+  `;
+
+  canvas.innerHTML = `
+    <div id="strat-redirect" style="min-height:200px;"></div>
+  `;
+
   const script = buildStrategistScript();
-  
   for (const step of script) {
     await executeStrategistStep(step);
   }
+
+  console.log('[STRATEGIST] Complete');
 };
 
 function buildStrategistScript() {
@@ -40,26 +60,34 @@ function buildStrategistScript() {
 async function executeStrategistStep(step) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  switch (step.type) {
-    case "init":
-      const headline = document.getElementById('storyHeadline');
-      if (headline) headline.innerHTML = `Action <span class="hl-green">Plan</span>`;
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("strategist", step.text);
-      await wait(600);
-      break;
+  try {
+    switch (step.type) {
+      case "init":
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("strategist", step.text); }
+          catch(e) { console.warn('[STRATEGIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(600);
+        break;
 
-    case "redirect_cta":
-      if (window.renderRedirectCTA) await window.renderRedirectCTA("analyst-center", step.payload);
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("strategist", step.text);
-      await wait(1200);
-      break;
+      case "redirect_cta":
+        if (window.renderRedirectCTA) await window.renderRedirectCTA("strat-redirect", step.payload);
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("strategist", step.text); }
+          catch(e) { console.warn('[STRATEGIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(1200);
+        break;
 
-    case "commitment":
-      if (window.renderCommitmentMoment) await window.renderCommitmentMoment(step.payload);
-      // Narration is handled inside renderCommitmentMoment to sync with animations
-      break;
+      case "commitment":
+        if (window.renderCommitmentMoment) await window.renderCommitmentMoment(step.payload);
+        // Narration handled inside renderCommitmentMoment to sync with animations
+        break;
+    }
+  } catch(e) {
+    console.error('[STRATEGIST] executeStrategistStep crashed on type=' + step.type + ':', e);
   }
 }
 

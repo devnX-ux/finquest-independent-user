@@ -59,42 +59,57 @@ async function processStoryQueue() {
    ══════════════════════════════ */
 window.initStoryCanvas = function(rawData) {
   const layer = document.getElementById('storyLayer');
-  console.log('initStoryCanvas fired, layer:', layer);
-  if (!layer) return;
-  canvasReady = true;
+  console.log('[CANVAS] initStoryCanvas called. #storyLayer exists:', !!layer);
+  if (!layer) {
+    console.error('[CANVAS] #storyLayer not found in DOM');
+    return;
+  }
 
-  layer.style.display = 'block';
+  layer.style.cssText = `
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #0a0a14;
+    z-index: 50;
+    overflow: hidden;
+  `;
+
   layer.innerHTML = `
-    <div id="storyBubbleField" class="story-bubble-field"></div>
-
-    <div id="storyTypoArea" class="story-typo-area">
-      <div id="storyIntroTitle" class="story-intro-title">
-        Your financial behavior, <span class="hl-accent">mapped.</span>
-      </div>
-      <div id="storyIntroSub" class="story-intro-sub">
-        Every transaction you made is now visible as patterns.
-      </div>
-      <div id="storyHeadline" class="story-headline"></div>
-      <div id="storyStatLine" class="story-stat-line"></div>
-      <div id="storySubline" class="story-subline"></div>
-    </div>
-
-    <div id="storyRightPanel" class="story-right-panel"></div>
-    <div id="storyBottomBar" class="story-bottom-bar"></div>
-
-    <button id="skipStoryBtn" class="skip-story-btn">Skip →</button>
+    <div id="agentCanvas" style="
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,0.3);
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      min-height: 0;
+    ">Initializing...</div>
+    <button id="skipStoryBtn" style="
+      position: fixed;
+      top: 16px;
+      right: 280px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.6);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      z-index: 200;
+    ">Skip →</button>
   `;
 
   document.getElementById('skipStoryBtn').addEventListener('click', () => {
-    StoryQueue.length = 0;
-    isStoryPlaying = false;
-    if (window.audioPlayer) { window.audioPlayer.pause(); window.audioPlayer.src = ''; }
+    if (window.audioPlayer) {
+      window.audioPlayer.pause();
+      window.audioPlayer.src = '';
+    }
   });
 
-  // Scatter real transaction bubbles immediately
-  if (rawData?.transactions?.length) {
-    setTimeout(() => scatterTransactionBubbles(rawData.transactions), 200);
-  }
+  canvasReady = true;
+  console.log('[CANVAS] initStoryCanvas complete. Layer visible.');
 };
 
 /* ══════════════════════════════

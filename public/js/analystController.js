@@ -3,39 +3,41 @@
    ════════════════════════════════════════════════ */
 
 window.runAnalystFlow = async function() {
-  console.log('runAnalystFlow started, DEMO_PAYLOAD:', window.DEMO_PAYLOAD?.analyst?.totalIncome);
+  console.log('[ANALYST] Starting. DEMO_PAYLOAD exists:', !!window.DEMO_PAYLOAD?.analyst);
+
+  const data = window.DEMO_PAYLOAD?.analyst;
+  if (!data) { console.error('[ANALYST] No data'); return; }
+
   if (window.activateAgent) window.activateAgent(0);
+  if (window.updateProgressRing) window.updateProgressRing(0);
 
-  const analystData = window.DEMO_PAYLOAD.analyst;
+  const canvas = document.getElementById('agentCanvas');
+  if (!canvas) { console.error('[ANALYST] #agentCanvas not found'); return; }
 
-  // 1. Setup the UI layout directly in the main story layer
-  const layer = document.getElementById('storyLayer');
-  if (layer) {
-    layer.style.display = 'flex';
-    layer.style.opacity = '1';
-    layer.innerHTML = `
-      <div id="storyVisuals" style="width:100%; height:100%;">
-        <div id="analystLayout">
-          <div class="analyst-col" id="analyst-left"></div>
-          <div class="analyst-col" id="analyst-center"></div>
-          <div class="analyst-col" id="analyst-insights"></div>
-        </div>
-      </div>
-    `;
-  }
+  canvas.style.cssText = `
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    align-items: start;
+    padding: 24px;
+    box-sizing: border-box;
+    overflow-y: auto;
+  `;
 
-  // 2. Build Script
+  canvas.innerHTML = `
+    <div id="analyst-left"   style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
+    <div id="analyst-center" style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
+    <div id="analyst-right"  style="padding:12px; display:flex; flex-direction:column; gap:12px;"></div>
+  `;
+
   const script = buildAnalystScript();
-
-  // 3. Execute Steps Sequentially
   for (const step of script) {
     await executeStep(step);
   }
 
-  // 4. Signal Completion to main app (to continue queue if needed)
-  if (window.advanceNarration) {
-    // If the old system wants to know we're done
-  }
+  console.log('[ANALYST] Complete');
 };
 
 function buildAnalystScript() {
@@ -100,61 +102,83 @@ function buildAnalystScript() {
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function executeStep(step) {
-  switch (step.type) {
-    case "intro":
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      await wait(500);
-      break;
-
-    case "card":
-      if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-left", step.payload.index, step.payload);
-      if (step.text) {
+  try {
+    switch (step.type) {
+      case "intro":
         if (window.typeNarration) window.typeNarration(step.text);
-        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      }
-      await wait(800);
-      break;
+        if (window.speakSentence) {
+          try { await window.speakSentence("spending-analyst", step.text); }
+          catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(500);
+        break;
 
-    case "chart":
-      if (window.renderCategoryChart) window.renderCategoryChart("analyst-center", step.payload);
-      if (step.text) {
-        if (window.typeNarration) window.typeNarration(step.text);
-        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      }
-      await wait(600); // 600ms per task requirement
-      break;
+      case "card":
+        if (window.renderTopSpendCard) window.renderTopSpendCard("analyst-left", step.payload.index, step.payload);
+        if (step.text) {
+          if (window.typeNarration) window.typeNarration(step.text);
+          if (window.speakSentence) {
+            try { await window.speakSentence("spending-analyst", step.text); }
+            catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+          }
+        }
+        await wait(800);
+        break;
 
-    case "heatmap":
-      if (window.renderHeatmap) await window.renderHeatmap("analyst-left", step.payload);
-      await wait(400); // Wait after grid finishes before next step
-      break;
+      case "chart":
+        if (window.renderCategoryChart) window.renderCategoryChart("analyst-center", step.payload);
+        if (step.text) {
+          if (window.typeNarration) window.typeNarration(step.text);
+          if (window.speakSentence) {
+            try { await window.speakSentence("spending-analyst", step.text); }
+            catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+          }
+        }
+        await wait(600);
+        break;
 
-    case "heatmap_narration":
-      if (step.text) {
-        if (window.typeNarration) window.typeNarration(step.text);
-        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      }
-      await wait(1200);
-      break;
+      case "heatmap":
+        if (window.renderHeatmap) await window.renderHeatmap("analyst-left", step.payload);
+        await wait(400);
+        break;
 
-    case "leakage_table":
-      if (window.renderLeakageFVTable) await window.renderLeakageFVTable("analyst-center", step.payload);
-      if (step.text) {
-        if (window.typeNarration) window.typeNarration(step.text);
-        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      }
-      await wait(1200);
-      break;
+      case "heatmap_narration":
+        if (step.text) {
+          if (window.typeNarration) window.typeNarration(step.text);
+          if (window.speakSentence) {
+            try { await window.speakSentence("spending-analyst", step.text); }
+            catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+          }
+        }
+        await wait(1200);
+        break;
 
-    case "insight":
-      if (window.renderInsightCard) window.renderInsightCard("analyst-insights", step.payload);
-      if (step.text) {
-        if (window.typeNarration) window.typeNarration(step.text);
-        if (window.speakSentence) await window.speakSentence("spending-analyst", step.text);
-      }
-      await wait(step.delay || 1000);
-      break;
+      case "leakage_table":
+        if (window.renderLeakageFVTable) await window.renderLeakageFVTable("analyst-center", step.payload);
+        if (step.text) {
+          if (window.typeNarration) window.typeNarration(step.text);
+          if (window.speakSentence) {
+            try { await window.speakSentence("spending-analyst", step.text); }
+            catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+          }
+        }
+        await wait(1200);
+        break;
+
+      case "insight":
+        if (window.renderInsightCard) window.renderInsightCard("analyst-right", step.payload);
+        if (step.text) {
+          if (window.typeNarration) window.typeNarration(step.text);
+          if (window.speakSentence) {
+            try { await window.speakSentence("spending-analyst", step.text); }
+            catch(e) { console.warn('[ANALYST] TTS failed, continuing:', e.message); await wait(1500); }
+          }
+        }
+        await wait(step.delay || 1000);
+        break;
+    }
+  } catch(e) {
+    console.error('[ANALYST] executeStep crashed on type=' + step.type + ':', e);
   }
 }
 

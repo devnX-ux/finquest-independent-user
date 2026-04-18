@@ -1,15 +1,39 @@
 window.runEconomistFlow = async function() {
+  console.log('[ECONOMIST] Starting. DEMO_PAYLOAD exists:', !!window.DEMO_PAYLOAD?.economist);
+
+  const data = window.DEMO_PAYLOAD?.economist;
+  if (!data) { console.error('[ECONOMIST] No data'); return; }
+
   if (window.activateAgent) window.activateAgent(1);
 
-  const layer = document.getElementById('storyLayer');
-  if (!layer) return;
+  const canvas = document.getElementById('agentCanvas');
+  if (!canvas) { console.error('[ECONOMIST] #agentCanvas not found'); return; }
 
-  const data = window.DEMO_PAYLOAD.economist;
+  canvas.style.cssText = `
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 32px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    align-items: stretch;
+  `;
+
+  canvas.innerHTML = `
+    <div id="econ-poverty"  style="min-height:120px;"></div>
+    <div id="econ-tax"      style="min-height:120px;"></div>
+    <div id="econ-peers"    style="min-height:100px;"></div>
+    <div id="econ-latvija"  style="min-height:100px;"></div>
+  `;
+
   const script = buildEconomistScript();
-  
   for (const step of script) {
     await executeEconomistStep(step);
   }
+
+  console.log('[ECONOMIST] Complete');
 };
 
 function buildEconomistScript() {
@@ -71,42 +95,59 @@ function buildEconomistScript() {
 async function executeEconomistStep(step) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  switch (step.type) {
-    case "init":
-      const headline = document.getElementById('storyHeadline');
-      if (headline) headline.innerHTML = `Economic <span class="hl-warn">Inertia</span>`;
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("economist", step.text);
-      await wait(800);
-      break;
+  try {
+    switch (step.type) {
+      case "init":
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("economist", step.text); }
+          catch(e) { console.warn('[ECONOMIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(800);
+        break;
 
-    case "poverty_gap":
-      if (window.renderPovertyBar) await window.renderPovertyBar("analyst-center", step.payload);
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("economist", step.text);
-      await wait(1200);
-      break;
+      case "poverty_gap":
+        if (window.renderPovertyBar) await window.renderPovertyBar("econ-poverty", step.payload);
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("economist", step.text); }
+          catch(e) { console.warn('[ECONOMIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(1200);
+        break;
 
-    case "tax_relief":
-      if (window.renderTaxCard) await window.renderTaxCard("analyst-insights", step.payload);
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("economist", step.text);
-      await wait(1000);
-      break;
+      case "tax_relief":
+        if (window.renderTaxCard) await window.renderTaxCard("econ-tax", step.payload);
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("economist", step.text); }
+          catch(e) { console.warn('[ECONOMIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(1000);
+        break;
 
-    case "peer_benchmark":
-      if (window.renderPeerStrip) await window.renderPeerStrip("storyLayer", step.payload); // Needs full width at bottom
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("economist", step.text);
-      await wait(1500);
-      break;
+      case "peer_benchmark":
+        if (window.renderPeerStrip) await window.renderPeerStrip("econ-peers", step.payload);
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("economist", step.text); }
+          catch(e) { console.warn('[ECONOMIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(1500);
+        break;
 
-    case "latvija_card":
-      if (window.renderLatvijaCard) await window.renderLatvijaCard("analyst-insights", step.payload);
-      if (window.typeNarration) window.typeNarration(step.text);
-      if (window.speakSentence) await window.speakSentence("economist", step.text);
-      await wait(1200);
-      break;
+      case "latvija_card":
+        if (window.renderLatvijaCard) await window.renderLatvijaCard("econ-latvija", step.payload);
+        if (window.typeNarration) window.typeNarration(step.text);
+        if (window.speakSentence) {
+          try { await window.speakSentence("economist", step.text); }
+          catch(e) { console.warn('[ECONOMIST] TTS failed, continuing:', e.message); await wait(1500); }
+        }
+        await wait(1200);
+        break;
+    }
+  } catch(e) {
+    console.error('[ECONOMIST] executeEconomistStep crashed on type=' + step.type + ':', e);
   }
 }
 
