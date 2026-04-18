@@ -6,8 +6,14 @@ window.runStrategistFlow = async function() {
 
   if (window.activateAgent) window.activateAgent(2);
 
-  const canvas = document.getElementById('agentCanvas');
-  if (!canvas) { console.error('[STRATEGIST] #agentCanvas not found'); return; }
+  let canvas = document.getElementById('agentCanvas');
+  if (!canvas) {
+    console.warn('[STRATEGIST] #agentCanvas missing, calling initStoryCanvas');
+    if (window.initStoryCanvas) window.initStoryCanvas({});
+    await new Promise(r => setTimeout(r, 200));
+    canvas = document.getElementById('agentCanvas');
+  }
+  if (!canvas) { console.error('[STRATEGIST] #agentCanvas still missing'); return; }
 
   canvas.style.cssText = `
     width: 100%;

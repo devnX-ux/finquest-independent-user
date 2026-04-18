@@ -3,68 +3,62 @@
    ════════════════════════════════════════════════ */
 
 window.runAnalystFlow = async function() {
-  console.log('[ANALYST] Starting. DEMO_PAYLOAD exists:', !!window.DEMO_PAYLOAD?.analyst);
+  console.log('[ANALYST] Starting');
 
   const data = window.DEMO_PAYLOAD?.analyst;
-  if (!data) { console.error('[ANALYST] No data'); return; }
+  if (!data) { console.error('[ANALYST] No data in DEMO_PAYLOAD'); return; }
 
   if (window.activateAgent) window.activateAgent(0);
   if (window.updateProgressRing) window.updateProgressRing(0);
 
-  const canvas = document.getElementById('agentCanvas');
-  if (!canvas) { console.error('[ANALYST] #agentCanvas not found'); return; }
+  // Safe canvas lookup — fall back to initStoryCanvas if needed
+  let canvas = document.getElementById('agentCanvas');
+  if (!canvas) {
+    console.warn('[ANALYST] #agentCanvas missing, calling initStoryCanvas');
+    if (window.initStoryCanvas) window.initStoryCanvas(data);
+    await new Promise(r => setTimeout(r, 200));
+    canvas = document.getElementById('agentCanvas');
+  }
+  if (!canvas) { console.error('[ANALYST] #agentCanvas still not found'); return; }
 
   canvas.style.cssText = `
     width: 100%;
     height: 100%;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    align-items: start;
   `;
 
   canvas.innerHTML = `
-    <div style="
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 0;
-      width: 100%;
-      min-height: 0;
-      overflow: hidden;
-    ">
-      <div id="analyst-left" style="
-        overflow-y: auto;
-        padding: 20px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        border-right: 1px solid rgba(255,255,255,0.06);
-        box-sizing: border-box;
-      "></div>
-      <div id="analyst-center" style="
-        overflow-y: auto;
-        padding: 20px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        border-right: 1px solid rgba(255,255,255,0.06);
-        box-sizing: border-box;
-      "></div>
-      <div id="analyst-right" style="
-        overflow-y: auto;
-        padding: 20px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        box-sizing: border-box;
-      "></div>
-    </div>
+    <div id="analyst-left" style="
+      height: 100%; overflow-y: auto; padding: 16px 14px;
+      display: flex; flex-direction: column; gap: 12px;
+      border-right: 1px solid rgba(255,255,255,0.06);
+      box-sizing: border-box;
+    "></div>
+    <div id="analyst-center" style="
+      height: 100%; overflow-y: auto; padding: 16px 14px;
+      display: flex; flex-direction: column; gap: 14px;
+      border-right: 1px solid rgba(255,255,255,0.06);
+      box-sizing: border-box;
+    "></div>
+    <div id="analyst-insights" style="
+      height: 100%; overflow-y: auto; padding: 16px 14px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-sizing: border-box;
+    "></div>
   `;
 
+  console.log('[ANALYST] Layout built. Running script steps.');
   const script = buildAnalystScript();
   for (const step of script) {
     await executeStep(step);
   }
 
+  if (window.updateProgressRing) window.updateProgressRing(18);
   console.log('[ANALYST] Complete');
 };
 
@@ -194,7 +188,7 @@ async function executeStep(step) {
         break;
 
       case "insight":
-        if (window.renderInsightCard) window.renderInsightCard("analyst-right", step.payload);
+        if (window.renderInsightCard) window.renderInsightCard("analyst-insights", step.payload);
         if (step.text) {
           if (window.typeNarration) window.typeNarration(step.text);
           if (window.speakSentence) {

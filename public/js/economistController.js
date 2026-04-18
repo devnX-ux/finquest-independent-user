@@ -6,8 +6,14 @@ window.runEconomistFlow = async function() {
 
   if (window.activateAgent) window.activateAgent(1);
 
-  const canvas = document.getElementById('agentCanvas');
-  if (!canvas) { console.error('[ECONOMIST] #agentCanvas not found'); return; }
+  let canvas = document.getElementById('agentCanvas');
+  if (!canvas) {
+    console.warn('[ECONOMIST] #agentCanvas missing, calling initStoryCanvas');
+    if (window.initStoryCanvas) window.initStoryCanvas({});
+    await new Promise(r => setTimeout(r, 200));
+    canvas = document.getElementById('agentCanvas');
+  }
+  if (!canvas) { console.error('[ECONOMIST] #agentCanvas still missing'); return; }
 
   canvas.style.cssText = `
     width: 100%;

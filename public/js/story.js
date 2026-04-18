@@ -65,43 +65,43 @@ window.initStoryCanvas = function(rawData) {
     return;
   }
 
-  layer.style.cssText = `
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: #0a0a14;
-    z-index: 50;
-    overflow: hidden;
-  `;
+  // Show the layer — CSS already handles position:absolute within .chat-area
+  // Never set position:fixed — that breaks the contained layout
+  layer.style.display = 'flex';
+  layer.style.flexDirection = 'column';
+  layer.style.width = '100%';
+  layer.style.height = '100%';
 
   layer.innerHTML = `
     <div id="agentCanvas" style="
-      flex: 1;
+      width: 100%;
+      height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255,255,255,0.3);
-      font-size: 14px;
-      letter-spacing: 0.1em;
-      min-height: 0;
-    ">Initializing...</div>
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+    ">
+      <div style="color:rgba(255,255,255,0.15); font-size:13px; letter-spacing:0.1em;">
+        Initializing...
+      </div>
+    </div>
     <button id="skipStoryBtn" style="
-      position: fixed;
-      top: 16px;
-      right: 280px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12);
-      color: rgba(255,255,255,0.6);
-      padding: 6px 14px;
+      position: absolute;
+      top: 12px; right: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5);
+      padding: 5px 12px;
       border-radius: 6px;
       cursor: pointer;
-      font-size: 13px;
-      z-index: 200;
+      font-size: 12px;
+      z-index: 20;
     ">Skip →</button>
   `;
 
-  document.getElementById('skipStoryBtn').addEventListener('click', () => {
+  document.getElementById('skipStoryBtn')?.addEventListener('click', () => {
     if (window.audioPlayer) {
       window.audioPlayer.pause();
       window.audioPlayer.src = '';
@@ -109,7 +109,7 @@ window.initStoryCanvas = function(rawData) {
   });
 
   canvasReady = true;
-  console.log('[CANVAS] initStoryCanvas complete. Layer visible.');
+  console.log('[CANVAS] initStoryCanvas complete. #agentCanvas ready.');
 };
 
 /* ══════════════════════════════

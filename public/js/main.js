@@ -356,57 +356,37 @@ async function handleFileUpload(file) {
           setTimeout(() => { el.style.display = 'none'; }, 400);
         });
 
-        // Initialize the visual canvas
+        // Show storyLayer and build the canvas shell
+        const layer = document.getElementById('storyLayer');
+        if (layer) layer.style.display = 'flex';
+
         if (window.initStoryCanvas) {
           window.initStoryCanvas(json.data.analyst);
         }
 
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await new Promise(r => setTimeout(r, 300));
 
-        // Safety net: ensure storyLayer is visible before controllers paint into it
-        const storyLayer = document.getElementById('storyLayer');
-        if (storyLayer) {
-          storyLayer.style.display = 'flex';
-          storyLayer.style.flexDirection = 'column';
-          storyLayer.style.position = 'fixed';
-          storyLayer.style.inset = '0';
-          storyLayer.style.zIndex = '50';
-          storyLayer.style.background = '#0a0a14';
-          storyLayer.style.overflow = 'hidden';
-        }
-
-        console.log('[DEMO] 1. Payload set. Starting Analyst.');
-        try {
-          await window.runAnalystFlow();
-          console.log('[DEMO] 2. Analyst complete. Starting Economist.');
-        } catch(e) {
-          console.error('[DEMO] Analyst CRASHED:', e);
-        }
+        console.log('[DEMO] Starting Analyst (1/4)');
+        try { await window.runAnalystFlow(); }
+        catch(e) { console.error('[DEMO] Analyst failed:', e); }
         window.updateProgressRing && window.updateProgressRing(18);
 
-        try {
-          await window.runEconomistFlow();
-          console.log('[DEMO] 3. Economist complete. Starting Strategist.');
-        } catch(e) {
-          console.error('[DEMO] Economist CRASHED:', e);
-        }
+        console.log('[DEMO] Starting Economist (2/4)');
+        try { await window.runEconomistFlow(); }
+        catch(e) { console.error('[DEMO] Economist failed:', e); }
         window.updateProgressRing && window.updateProgressRing(52);
 
-        try {
-          await window.runStrategistFlow();
-          console.log('[DEMO] 4. Strategist complete. Starting Behaviorist.');
-        } catch(e) {
-          console.error('[DEMO] Strategist CRASHED:', e);
-        }
+        console.log('[DEMO] Starting Strategist (3/4)');
+        try { await window.runStrategistFlow(); }
+        catch(e) { console.error('[DEMO] Strategist failed:', e); }
         window.updateProgressRing && window.updateProgressRing(81);
 
-        try {
-          await window.runBehavioristFlow();
-          console.log('[DEMO] 5. All agents complete.');
-        } catch(e) {
-          console.error('[DEMO] Behaviorist CRASHED:', e);
-        }
+        console.log('[DEMO] Starting Behaviorist (4/4)');
+        try { await window.runBehavioristFlow(); }
+        catch(e) { console.error('[DEMO] Behaviorist failed:', e); }
         window.updateProgressRing && window.updateProgressRing(100);
+
+        console.log('[DEMO] All agents complete.');
 
         return;
       }
