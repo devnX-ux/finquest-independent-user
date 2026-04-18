@@ -77,7 +77,7 @@ function buildAnalystScript() {
         script.push({ 
           type: "card", 
           payload: { ...cat, index },
-          text: index === 0 ? \`You are spending over \${cat.amount} euros a month on \${cat.name}\` : undefined
+          text: index === 0 ? `You are spending over ${cat.amount} euros a month on ${cat.name}` : undefined
         });
       }
     });
